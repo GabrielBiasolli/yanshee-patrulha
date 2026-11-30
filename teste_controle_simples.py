@@ -15,6 +15,7 @@ Python 3.5. Textos sem acento de proposito.
 """
 
 import sys
+import time
 
 try:
     from evdev import InputDevice, ecodes, list_devices
@@ -72,6 +73,31 @@ def angulos_braco():
     return [int(dados[nome]) for nome in BRACO_DIREITO]
 
 
+def esperar_marcha(status_finais, limite):
+    """Consulta o estado da caminhada ate chegar num dos status ou estourar o
+    tempo. Nunca trava (a espera da YanAPI nao tem limite)."""
+    fim = time.time() + limite
+    while time.time() < fim:
+        status = YanAPI.get_motion_gait_state().get("data", {}).get("status")
+        if status in status_finais:
+            return
+        time.sleep(0.2)
+    print("  (sem confirmacao do robo em {} s; seguindo)".format(limite))
+
+
+def andar(frente, lado):
+    resposta = YanAPI.control_motion_gait(speed_v=frente, speed_h=lado,
+                                          steps=PASSOS, period=1, wave=False)
+    if resposta.get("code") != 0:
+        print("  o robo recusou: {}".format(resposta))
+        return
+    time.sleep(1)                          # tempo para comecar
+    esperar_marcha((3, 4, 5, 7, 8), 8)     # terminou os passos
+    YanAPI.exit_motion_gait()
+    esperar_marcha((7, 8), 8)              # saiu do modo de caminhada
+    print("  pronto, pode apertar de novo")
+
+
 def main():
     controle = achar_controle()
     print("Controle encontrado: {}".format(controle.name))
@@ -102,9 +128,7 @@ def main():
 
             print("> {}".format(comando))
             frente, lado = MOVIMENTOS[comando]
-            YanAPI.sync_do_motion_gait(speed_v=frente, speed_h=lado,
-                                       steps=PASSOS, period=1, wave=False)
-            YanAPI.exit_motion_gait()
+            andar(frente, lado)
 
             desvio = max(abs(a - b) for a, b in zip(angulos_braco(), inicial))
             if desvio > LIMITE_GRAUS:
