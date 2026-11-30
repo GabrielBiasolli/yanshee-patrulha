@@ -53,7 +53,7 @@ BOTAO_SOCO = 308         # Y no 8BitDo (xpad)
 SENTIDO_OMBRO = 1
 SENTIDO_COTOVELO = 1
 # (ombro, cotovelo, ms): graus a partir da pose em que o braco esta
-SOCO = [(30, 60, 400), (90, 0, 200), (90, 0, 300), (0, 0, 600)]
+SOCO = [(30, 60, 200), (90, 0, 200), (0, 0, 300)]
 EIXO_GIRO = 3            # analogico direito, horizontal (ABS_RX no xpad)
 VELOCIDADE_GIRO = "fast"  # "slow", "normal", "fast" ou "very fast"
 BRACO_DIREITO = ["RightShoulderRoll", "RightShoulderFlex", "RightElbowFlex"]
@@ -79,8 +79,9 @@ BOTOES_DPAD = {544: "frente", 545: "tras", 546: "esquerda", 547: "direita"}
 # (ombro, cotovelo, ms): angulos ABSOLUTOS do LeftShoulderRoll e LeftElbowFlex.
 # Ombro: 90 = repouso, 180 = para a frente. Cotovelo: 15 = esticado.
 BOTAO_JAB = 305          # B no 8BitDo (xpad)
-JAB = [(115, 100, 300), (170, 15, 200), (170, 15, 200), (115, 100, 250)]
+JAB = [(115, 100, 200), (170, 15, 200), (115, 100, 200)]
 BOTAO_CHUTE = 307        # X no 8BitDo (xpad)
+VELOCIDADE_CHUTE = "fast"  # "slow", "normal" ou "fast"
 # primeiro que existir no robo
 CHUTES = ["Football_LKick", "ShootLeft", "Football_RKick", "ShootRight"]
 COPIA_CHUTE = "Chute_semBD"
@@ -315,7 +316,7 @@ def jab():
     nomes = ["LeftShoulderRoll", "LeftElbowFlex"]
     dados = YanAPI.get_servos_angles(nomes)["data"]
     base = [int(dados[nome]) for nome in nomes]
-    for ombro, cotovelo, ms in JAB + [(base[0], base[1], 500)]:
+    for ombro, cotovelo, ms in JAB + [(base[0], base[1], 300)]:
         YanAPI.set_servos_angles({nomes[0]: ombro, nomes[1]: cotovelo}, ms)
         time.sleep(ms / 1000.0)
 
@@ -430,7 +431,7 @@ def conduzir(controle, faixas, inicial, modo_giro, tem_chute, tem_agachar,
                 sair_da_marcha()
                 andando, na_marcha = None, False
             print("> chute")
-            if not tocar_copia(COPIA_CHUTE, inicial):
+            if not tocar_copia(COPIA_CHUTE, inicial, VELOCIDADE_CHUTE):
                 return
         elif golpe:
             # para de andar antes: o soco desloca o peso do robo
