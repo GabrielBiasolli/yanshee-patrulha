@@ -17,6 +17,7 @@ TECLAS = {
     "q": "sair", "sair": "sair",
     "z": "girar_esquerda", "c": "girar_direita",
     "f": "soco", "soco": "soco",
+    "j": "jab", "jab": "jab",
 }
 
 
@@ -55,4 +56,4 @@ def esperar_comando(dispositivo):
         texto = input("comando> ").strip().lower()
         if texto in TECLAS:
             return TECLAS[texto]
-        print("[!] Comando invalido. Use w, a, s, d, z, c, f, p, m ou q.")
+        print("[!] Comando invalido. Use w, a, s, d, z, c, f, j, p, m ou q.")

@@ -21,7 +21,7 @@ from evdev import InputDevice, ecodes, list_devices
 import config
 
 COMANDOS = ("frente", "tras", "esquerda", "direita", "girar_esquerda",
-            "girar_direita", "start", "danca", "sair", "soco")
+            "girar_direita", "start", "danca", "sair", "soco", "jab")
 
 # Botoes do modo XInput (driver xpad), o do 8BitDo validado no robo.
 _BOTOES_XPAD = {315: "start", 304: "danca", 314: "sair"}
@@ -79,6 +79,7 @@ def mapa_padrao():
     mapa[(ecodes.EV_KEY, config.BOTAO_DANCA, 1)] = "danca"
     mapa[(ecodes.EV_KEY, config.BOTAO_SAIR, 1)] = "sair"
     mapa[(ecodes.EV_KEY, config.BOTAO_SOCO, 1)] = "soco"
+    mapa[(ecodes.EV_KEY, config.BOTAO_JAB, 1)] = "jab"
     return mapa
 
 

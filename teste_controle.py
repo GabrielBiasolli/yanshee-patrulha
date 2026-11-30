@@ -27,7 +27,8 @@ PEDIDOS = (
     ("start", "botao START (inicia a patrulha)"),
     ("danca", "botao que vai fazer DANCAR (ex.: A)"),
     ("sair", "botao que vai SAIR (ex.: SELECT)"),
-    ("soco", "botao do SOCO (Y)"),
+    ("soco", "botao do SOCO para o lado (Y)"),
+    ("jab", "botao do JAB para a frente (B)"),
 )
 
 

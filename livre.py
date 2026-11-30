@@ -42,10 +42,13 @@ def dancar(entrada, dispositivo, musica):
     robo.led_normal()
 
 
-def socar():
-    print("[>] soco")
-    estado.atualizar(mensagem="Soco")
-    coreografia.socar()
+GOLPES = {"soco": coreografia.socar, "jab": coreografia.jab}
+
+
+def golpear(nome):
+    print("[>] {}".format(nome))
+    estado.atualizar(mensagem=nome)
+    GOLPES[nome]()
     estado.atualizar(mensagem="Pronto")
 
 
@@ -71,8 +74,8 @@ def conduzir(entrada, dispositivo, musica):
         if comando == "danca":
             dancar(entrada, dispositivo, musica)
             estado.atualizar(mensagem="Pronto")
-        elif comando == "soco":
-            socar()
+        elif comando in GOLPES:
+            golpear(comando)
         elif comando in MOVIMENTOS:
             mover(comando)
 
@@ -109,12 +112,13 @@ def conduzir_segurando(controle, dispositivo, musica):
             dancar(controle, dispositivo, musica)
             continue
 
-        if "soco" in novos:
+        golpe = next((c for c in novos if c in GOLPES), None)
+        if golpe:
             if na_marcha:
                 robo.parar_marcha()
                 robo.sair_da_caminhada()
                 andando, na_marcha = None, False
-            socar()
+            golpear(golpe)
         elif comando in GIRAR:
             if na_marcha:
                 robo.parar_marcha()

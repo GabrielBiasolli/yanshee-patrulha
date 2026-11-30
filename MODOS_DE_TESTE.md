@@ -20,7 +20,7 @@ Funciona com 8BitDo e controles genéricos ligados por USB (cabo ou receptor). C
 sudo python3 teste_controle.py calibrar
 ```
 
-O programa pede, um por um: cima, baixo, esquerda, direita, o analógico direito para os dois lados, START e os botões de **dançar**, **sair** e **soco**. Aperte e solte. No fim ele grava o `controle_mapa.json`.
+O programa pede, um por um: cima, baixo, esquerda, direita, o analógico direito para os dois lados, START e os botões de **dançar**, **sair**, **soco** e **jab**. Aperte e solte. No fim ele grava o `controle_mapa.json`.
 
 - **Ctrl+C** cancela sem gravar.
 - O arquivo é específico do controle: ele fica no robô e não vai para o git.
@@ -72,13 +72,14 @@ Sem argumento e sem controle conectado, o programa cai sozinho no `web`.
 | Frente / ré | direcional ou analógico esquerdo ↑ ↓ | ↑ ↓ | `w` / `s` |
 | Passo lateral | ← → | ← → | `a` / `d` |
 | **Girar** | analógico **direito** ← → | Girar | `z` / `c` |
-| **Soco** (braço esquerdo) | **Y** | SOCO | `f` |
+| **Soco para o lado** (braço esquerdo) | **Y** | SOCO | `f` |
+| **Jab para a frente** (braço esquerdo) | **B** | JAB | `j` |
 | Dançar / parar a dança | A | DANÇAR / PARAR | `m` |
 | Sair | SELECT | SAIR | `q` |
 
 - **No controle, segure** para andar e solte para parar. No celular e no teclado, cada toque dá `PASSOS_POR_COMANDO` passos.
 - O giro é em blocos: segurando, repete; ao soltar, termina o bloco em andamento.
-- Apertar Y andando faz o robô parar antes do soco.
+- Apertar Y ou B andando faz o robô parar antes do soco.
 - A dança dura `DURACAO_DANCA` segundos. Apertar dançar ou sair encerra antes.
 
 ### Parar

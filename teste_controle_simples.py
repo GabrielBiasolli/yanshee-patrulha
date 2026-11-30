@@ -6,7 +6,7 @@
     sudo python3 teste_controle_simples.py girar    # analogico direito gira
 
 SEGURE o direcional para andar e solte para parar. Ctrl+C encerra.
-Botao Y: soco com o braco esquerdo.
+Botao Y: soco para o lado. Botao B: jab para a frente (braco esquerdo).
 
 DESCONECTE os fios dos sensores: este teste nao passa pelo diagnostico do
 braco direito. O teste para se o braco direito sair do lugar.
@@ -63,6 +63,12 @@ REGISTRO = 33            # bytes por registro do arquivo .hts
 
 # Direcional enviado como botoes (BTN_DPAD_*), usado por alguns controles.
 BOTOES_DPAD = {544: "frente", 545: "tras", 546: "esquerda", 547: "direita"}
+
+
+# (ombro, cotovelo, ms): angulos ABSOLUTOS do LeftShoulderRoll e LeftElbowFlex.
+# Ombro: 90 = repouso, 180 = para a frente. Cotovelo: 15 = esticado.
+BOTAO_JAB = 305          # B no 8BitDo (xpad)
+JAB = [(115, 100, 300), (170, 15, 200), (170, 15, 200), (115, 100, 250)]
 
 
 def achar_controle():
@@ -249,6 +255,16 @@ def socar():
         time.sleep(ms / 1000.0)
 
 
+def jab():
+    """Jab para a frente com o braco ESQUERDO; volta a pose em que estava."""
+    nomes = ["LeftShoulderRoll", "LeftElbowFlex"]
+    dados = YanAPI.get_servos_angles(nomes)["data"]
+    base = [int(dados[nome]) for nome in nomes]
+    for ombro, cotovelo, ms in JAB + [(base[0], base[1], 500)]:
+        YanAPI.set_servos_angles({nomes[0]: ombro, nomes[1]: cotovelo}, ms)
+        time.sleep(ms / 1000.0)
+
+
 def conduzir(controle, faixas, inicial, modo_giro):
     apertados = {}      # o que esta sendo segurado
     andando = None      # comando da caminhada em andamento
@@ -258,11 +274,11 @@ def conduzir(controle, faixas, inicial, modo_giro):
 
     while True:
         evento = controle.read_one()
-        soco = False
+        golpe = None
         while evento is not None:
-            if (evento.type == ecodes.EV_KEY and evento.code == BOTAO_SOCO
-                    and evento.value == 1):
-                soco = True
+            if evento.type == ecodes.EV_KEY and evento.value == 1:
+                golpe = {BOTAO_SOCO: socar, BOTAO_JAB: jab}.get(
+                    evento.code, golpe)
             atualizar(evento, faixas, apertados)
             evento = controle.read_one()
         # o giro tem prioridade sobre a caminhada
@@ -270,14 +286,14 @@ def conduzir(controle, faixas, inicial, modo_giro):
         if comando is None or not modo_giro:
             comando = next((c for c in apertados.values() if c in MARCHA), None)
 
-        if soco:
+        if golpe:
             # para de andar antes: o soco desloca o peso do robo
             if na_marcha:
                 parar_marcha()
                 sair_da_marcha()
                 andando, na_marcha = None, False
-            print("> soco")
-            socar()
+            print("> {}".format(golpe.__name__))
+            golpe()
         elif comando in GIRO:
             if na_marcha:
                 parar_marcha()

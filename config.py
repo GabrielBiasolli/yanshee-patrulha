@@ -44,7 +44,8 @@ EIXO_VERTICAL = 1       # ABS_Y   (cima / baixo)
 BOTAO_START = 297       # inicia a patrulha
 BOTAO_DANCA = 289       # modo livre: dancar
 BOTAO_SAIR = 296        # modo livre: sair
-BOTAO_SOCO = 308        # modo livre: soco (Y no xpad)
+BOTAO_SOCO = 308        # modo livre: soco para o lado (Y no xpad)
+BOTAO_JAB = 305         # modo livre: jab para a frente (B no xpad)
 EIXO_GIRO = 3           # analogico direito, horizontal (8BitDo no xpad)
 
 # --- Tempos ------------------------------------------------------------------
@@ -88,7 +89,7 @@ PASTAS_HTS = ["/opt/yanshee/lib/move/hts", "/mnt/1xrobot/res/hts",
 # --- Danca de alerta (coreografia propria: so braco ESQUERDO e cabeca) -------
 DURACAO_DANCA = 20          # s
 AMPLITUDE_DANCA = 1.0       # 0.5 = metade dos angulos (use no primeiro teste)
-# Se o braco esquerdo for para tras em vez de levantar para a frente, use -1.
+# O braco esquerdo levanta para o LADO. Se for para o sentido errado, use -1.
 SENTIDO_LEVANTAR_BRACO = 1
 # Se o cotovelo esquerdo dobrar para o lado errado, use -1.
 SENTIDO_DOBRAR_COTOVELO = 1
@@ -97,6 +98,11 @@ SENTIDO_DOBRAR_COTOVELO = 1
 # (ombro, cotovelo, ms): graus a partir da pose atual. Usa os mesmos
 # SENTIDO_* da danca.
 PASSOS_SOCO = [(30, 60, 400), (90, 0, 200), (90, 0, 300), (0, 0, 600)]
+
+# Jab para a frente (botao B).
+# (ombro, cotovelo, ms): angulos ABSOLUTOS do LeftShoulderRoll e LeftElbowFlex.
+# Ombro: 90 = repouso, 180 = para a frente. Cotovelo: 15 = esticado.
+PASSOS_JAB = [(115, 100, 300), (170, 15, 200), (170, 15, 200), (115, 100, 250)]
 
 # --- Musica da danca -----------------------------------------------------------
 # Coloque o arquivo .mp3 ou .wav em ARQUIVO_MUSICA (pasta musica/ do projeto):

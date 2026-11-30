@@ -59,6 +59,15 @@ def socar():
         }, ms)
 
 
+def jab():
+    """Jab para a frente com o braco esquerdo, voltando a pose em que estava."""
+    ombro_nome = "LeftShoulderRoll"
+    base = robo.ler_servos((ombro_nome, COTOVELO))
+    voltar = (base[ombro_nome], base[COTOVELO], 500)
+    for ombro, cotovelo, ms in list(config.PASSOS_JAB) + [voltar]:
+        robo.mover_servos({ombro_nome: ombro, COTOVELO: cotovelo}, ms)
+
+
 def dancar(musica, duracao=None, deve_parar=None):
     """Toca a musica e repete a coreografia por `duracao` segundos.
     `deve_parar` e consultado entre os passos para encerrar antes."""

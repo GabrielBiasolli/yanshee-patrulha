@@ -262,7 +262,7 @@ sudo python3 coreografia.py
 
 Confira:
 
-- [ ] O braço esquerdo levanta **para a frente** (se for para trás: `SENTIDO_LEVANTAR_BRACO = -1`).
+- [ ] O braço esquerdo levanta **para o lado** (se for para o sentido errado: `SENTIDO_LEVANTAR_BRACO = -1`).
 - [ ] O cotovelo dobra para o lado natural (senão: `SENTIDO_DOBRAR_COTOVELO = -1`).
 - [ ] O braço não bate no corpo.
 - [ ] O braço direito ficou parado, e o desvio impresso no fim é de até 5°.
