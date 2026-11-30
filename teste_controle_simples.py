@@ -16,6 +16,8 @@ no oposto):
     L3 / R3   rotacao do ombro (LeftShoulderRoll: frente / tras)
 No 8BitDo, programe L4 = L3 e R4 = R3 no proprio controle.
 
+Botao A: agacha; A de novo levanta. Agachado, o resto fica bloqueado.
+
 DESCONECTE os fios dos sensores: este teste nao passa pelo diagnostico do
 braco direito. O teste para se o braco direito sair do lugar.
 
@@ -87,6 +89,13 @@ JUNTAS_BOTOES = {310: ("LeftElbowFlex", -1), 311: ("LeftElbowFlex", 1),      # L
 # gatilhos sao eixos: ABS_Z (LT) e ABS_RZ (RT)
 JUNTAS_GATILHOS = {2: ("LeftShoulderFlex", -1), 5: ("LeftShoulderFlex", 1)}
 GRAUS_POR_PASSO = 8      # velocidade do braco enquanto segura (a cada 0,2 s)
+BOTAO_AGACHAR = 304      # A no 8BitDo (xpad)
+# primeiro que existir no robo
+AGACHAMENTOS = ["Crouch", "crouch", "EnterEnergySavingSquat"]
+COPIA_AGACHAR = "Agachar_semBD"
+PERNAS = ["RightHipLR", "RightHipFB", "RightKneeFlex", "RightAnkleFB",
+          "RightAnkleUD", "LeftHipLR", "LeftHipFB", "LeftKneeFlex",
+          "LeftAnkleFB", "LeftAnkleUD"]
 
 
 def achar_controle():
@@ -200,9 +209,9 @@ def achar_hts(nome):
     return None
 
 
-def preparar_chute():
-    """Envia a copia do primeiro chute encontrado, sem o braco direito."""
-    for original in CHUTES:
+def preparar_copia(candidatos, copia, rotulo):
+    """Envia a copia do primeiro movimento encontrado, sem o braco direito."""
+    for original in candidatos:
         caminho = achar_hts(original)
         if caminho is None:
             continue
@@ -212,17 +221,18 @@ def preparar_chute():
         except (IOError, ValueError) as erro:
             print("Nao consegui copiar {}: {}".format(caminho, erro))
             continue
-        novo = os.path.join(tempfile.mkdtemp(), COPIA_CHUTE + ".hts")
+        novo = os.path.join(tempfile.mkdtemp(), copia + ".hts")
         with open(novo, "wb") as arquivo:
             arquivo.write(dados)
-        YanAPI.delete_motion(COPIA_CHUTE)
+        YanAPI.delete_motion(copia)
         resposta = YanAPI.upload_motion(novo)
         if resposta.get("code") != 0:
-            print("O robo recusou o envio do chute: {}".format(resposta))
+            print("O robo recusou o envio ({}): {}".format(rotulo, resposta))
             return False
-        print("Chute pronto (copia de {} sem o braco direito)".format(original))
+        print("{} pronto (copia de {} sem o braco direito)".format(rotulo,
+                                                                   original))
         return True
-    print("Nenhum chute encontrado: {}. O botao X fica sem funcao.".format(CHUTES))
+    print("{}: nenhum arquivo encontrado entre {}.".format(rotulo, candidatos))
     return False
 
 
@@ -253,7 +263,7 @@ def preparar_giros():
 
 def remover_giros():
     """Apaga as copias: a exclusao do braco vale so durante este teste."""
-    for copia in [c for _, c in GIRO.values()] + [COPIA_CHUTE]:
+    for copia in [c for _, c in GIRO.values()] + [COPIA_CHUTE, COPIA_AGACHAR]:
         try:
             YanAPI.delete_motion(copia)
         except Exception as erro:
@@ -347,7 +357,16 @@ def mover_juntas(juntas, alvo):
         time.sleep(0.2)
 
 
-def conduzir(controle, faixas, inicial, modo_giro, tem_chute):
+def levantar(postura):
+    """Volta as pernas aos angulos de antes de agachar, devagar."""
+    if postura:
+        print("> levantar")
+        YanAPI.set_servos_angles(postura.pop(), 1500)
+        time.sleep(1.5)
+
+
+def conduzir(controle, faixas, inicial, modo_giro, tem_chute, tem_agachar,
+             postura):
     apertados = {}      # o que esta sendo segurado
     juntas = set()      # botoes do braco esquerdo segurados
     alvo = {}           # angulos pedidos ao braco esquerdo
@@ -360,11 +379,14 @@ def conduzir(controle, faixas, inicial, modo_giro, tem_chute):
         evento = controle.read_one()
         golpe = None
         chute = False
+        agachar = False
         while evento is not None:
             if evento.type == ecodes.EV_KEY and evento.value == 1:
                 golpe = {BOTAO_SOCO: socar, BOTAO_JAB: jab}.get(
                     evento.code, golpe)
                 chute = chute or (tem_chute and evento.code == BOTAO_CHUTE)
+                agachar = agachar or (tem_agachar
+                                      and evento.code == BOTAO_AGACHAR)
             atualizar(evento, faixas, apertados)
             atualizar_juntas(evento, faixas, juntas)
             evento = controle.read_one()
@@ -372,6 +394,24 @@ def conduzir(controle, faixas, inicial, modo_giro, tem_chute):
         comando = next((c for c in apertados.values() if c in GIRO), None)
         if comando is None or not modo_giro:
             comando = next((c for c in apertados.values() if c in MARCHA), None)
+
+        if agachar and not postura:
+            if na_marcha:
+                parar_marcha()
+                sair_da_marcha()
+                andando, na_marcha = None, False
+            dados = YanAPI.get_servos_angles(PERNAS)["data"]
+            postura.append(dict((n, int(dados[n])) for n in PERNAS))
+            print("> agachar")
+            if not tocar_copia(COPIA_AGACHAR, inicial):
+                return
+            continue
+        if agachar:
+            levantar(postura)
+            continue
+        if postura:          # agachado: nada mais se mexe
+            time.sleep(0.05)
+            continue
 
         if not juntas:
             alvo.clear()     # na proxima vez, le a posicao atual de novo
@@ -454,21 +494,26 @@ def main():
         remover_giros()
         print("Giro cancelado.")
         return
-    tem_chute = preparar_chute()
+    tem_chute = preparar_copia(CHUTES, COPIA_CHUTE, "Chute")
+    tem_agachar = preparar_copia(AGACHAMENTOS, COPIA_AGACHAR, "Agachamento")
+    postura = []     # pernas de antes de agachar (vazio = de pe)
     inicial = angulos_braco()
     print("Pronto. SEGURE o direcional para andar. Ctrl+C encerra.")
 
     try:
-        conduzir(controle, faixas, inicial, modo_giro, tem_chute)
+        conduzir(controle, faixas, inicial, modo_giro, tem_chute,
+                 tem_agachar, postura)
     except KeyboardInterrupt:
         print("\nEncerrado.")
     finally:
         # tambem vale se o controle desconectar (erro de leitura)
-        if modo_giro or tem_chute:
+        copias = modo_giro or tem_chute or tem_agachar
+        if copias:
             YanAPI.stop_play_motion()
         parar_marcha()
         YanAPI.exit_motion_gait()
-        if modo_giro or tem_chute:
+        levantar(postura)
+        if copias:
             remover_giros()
 
 
