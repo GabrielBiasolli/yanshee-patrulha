@@ -50,27 +50,51 @@ TEMPO_ESCUTA = 1.5          # s parado ouvindo os sensores a cada passo
 TEMPO_ESTABILIZACAO = 0.3   # s de espera apos o passo para os servos assentarem
 INTERVALO_LEITURA = 0.02    # s entre leituras dos sensores durante a escuta
 
-# --- Movimentos ----------------------------------------------------------------
-VELOCIDADE = "normal"       # "slow" | "normal" | "fast"
-REPEAT_PASSO = 1            # repeticoes do movimento a cada comando do controle
-REPEAT_GIRO_180 = 6         # repeticoes de "turn around" para ~180 graus.
-                            # CALIBRE no chao onde o robo vai andar.
+# --- SEGURANCA DO BRACO DIREITO ---------------------------------------------
+# O braco direito NUNCA pode se mexer (os fios dos sensores passam por ali).
+# Tres camadas de protecao:
+#  1. robo.py recusa qualquer comando de servo do braco direito.
+#  2. Movimentos pre-gravados da UBTECH (que mexem o robo inteiro) so rodam
+#     se estiverem em MOVIMENTOS_LIBERADOS. Comeca VAZIO de proposito:
+#     rode "sudo python3 diagnostico.py" (com os fios DESCONECTADOS) e copie
+#     para ca a linha que ele sugerir no final.
+#  3. Um vigia le os angulos do braco direito o tempo todo; se ele sair do
+#     lugar mais que LIMITE_DESVIO_GRAUS, para tudo na hora (sem resetar).
+BRACO_DIREITO = ("RightShoulderRoll", "RightShoulderFlex", "RightElbowFlex")
 
-# Acao gravada -> (nome do movimento, direcao) para o YanAPI.sync_play_motion.
-# Para passo lateral em vez de giro, use ("walk", "left") / ("walk", "right").
-MOVIMENTOS = {
-    "frente":   ("walk", "forward"),
-    "esquerda": ("turn around", "left"),
-    "direita":  ("turn around", "right"),
-    "giro_180": ("turn around", "left"),
-}
+# Valores possiveis: "passo" (caminhada por passos, sem balancar os bracos),
+# "turn around" (giro) e "reset" (posicao padrao).
+MOVIMENTOS_LIBERADOS = []
 
-# Nome exato da danca da Shakira na lista de movimentos do robo.
-# Confirme com YanAPI.get_motion_list_value() (comando no fim do main.py).
-# Se o nome exato nao existir, o programa procura na lista um movimento que
-# contenha alguma das PALAVRAS_DANCA e avisa qual escolheu.
-NOME_DANCA_SHAKIRA = "WakaWaka"
-PALAVRAS_DANCA = ("waka", "shakira")
+LIMITE_DESVIO_GRAUS = 5     # tolerancia para o ruido de leitura do servo
+INTERVALO_VIGIA = 0.1       # s entre leituras do braco direito
+
+# --- Caminhada (YanAPI.sync_do_motion_gait, sempre com wave=False) ---------------
+VELOCIDADE_FRENTE = 3       # 1 a 5
+VELOCIDADE_LATERAL = 3      # 1 a 5; se o passo lateral sair invertido, use -3
+PASSOS_POR_COMANDO = 4      # passos a cada comando do controle
+PERIODO_PASSO = 1           # 1 a 5 (ritmo da caminhada)
+
+# Giro: so e usado se "turn around" estiver em MOVIMENTOS_LIBERADOS.
+# Sem ele, esquerda/direita viram passos LATERAIS e a volta da patrulha e
+# feita de re (o robo nao consegue girar sem um movimento pre-gravado).
+REPEAT_GIRO_180 = 6         # repeticoes de "turn around" para ~180 graus
+
+# --- Danca de alerta (coreografia propria: so braco ESQUERDO e cabeca) -------
+DURACAO_DANCA = 20          # s
+AMPLITUDE_DANCA = 1.0       # 0.5 = metade dos angulos (use no primeiro teste)
+# Se o braco esquerdo for para tras em vez de levantar para a frente, use -1.
+SENTIDO_LEVANTAR_BRACO = 1
+# Se o cotovelo esquerdo dobrar para o lado errado, use -1.
+SENTIDO_DOBRAR_COTOVELO = 1
+
+# --- Musica da danca -----------------------------------------------------------
+# Coloque o arquivo .mp3 ou .wav em ARQUIVO_MUSICA (pasta musica/ do projeto):
+# na primeira vez ele e enviado para o robo. Se nao achar, usa a primeira
+# musica que ja estiver no robo.
+NOME_MUSICA = "danca.mp3"
+ARQUIVO_MUSICA = "musica/danca.mp3"
+VOLUME_MUSICA = 80          # 0 a 100
 
 # LED do botao do peito: (cor, modo)
 LED_ALERTA = ("red", "blink")

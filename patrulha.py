@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """As quatro fases da missao: gravar, patrulhar, detectar e reagir."""
 
+import coreografia
 import estado
 import robo
 import sensores
@@ -40,10 +41,16 @@ def gravar_trajeto(entrada, dispositivo):
     return trajeto
 
 
-def inverter_trajeto(trajeto):
-    """Caminho de volta: ordem invertida, com esquerda e direita trocadas
-    (o robo ja girou 180 graus, entao continua andando de frente)."""
+def inverter_trajeto(trajeto, com_giro):
+    """Caminho de volta: ordem invertida, com esquerda e direita trocadas.
+
+    com_giro=True: o robo girou 180 graus, entao continua andando de frente.
+    com_giro=False: o robo nao gira (giro nao liberado), entao desfaz cada
+    passo: frente vira tras e o passo lateral vai para o outro lado.
+    """
     troca = {"esquerda": "direita", "direita": "esquerda"}
+    if not com_giro:
+        troca.update({"frente": "tras", "tras": "frente"})
     return [troca.get(acao, acao) for acao in reversed(trajeto)]
 
 
@@ -52,12 +59,16 @@ def patrulhar(trajeto):
     ate algum sensor disparar. Retorna "som", "movimento" ou "parada"."""
     print("\n=== FASE 2: PATRULHA ===")
     sensores.limpar_disparo_manual()   # ignora botoes apertados antes da patrulha
+    com_giro = robo.giro_liberado()
+    if not com_giro:
+        print("[*] Giro nao liberado: a volta sera feita de re.")
+    fim_do_percurso = ["giro_180"] if com_giro else []
     sentido = list(trajeto)
     percurso = 0
     while True:
         percurso += 1
         print("\n[*] Percurso {}: {}".format(percurso, sentido))
-        for acao in sentido + ["giro_180"]:
+        for acao in sentido + fim_do_percurso:
             estado.atualizar(fase="Patrulha", trajeto=list(sentido),
                              mensagem="Percurso {}: {}".format(percurso, acao))
             robo.executar_passo(acao)
@@ -65,16 +76,15 @@ def patrulhar(trajeto):
             sensor = sensores.escutar_anormalidade()
             if sensor:
                 return sensor
-        sentido = inverter_trajeto(sentido)
+        sentido = inverter_trajeto(sentido, com_giro)
 
 
-def reagir_anormalidade(sensor, danca):
-    """Fase 4: alerta, danca e volta ao reset."""
+def reagir_anormalidade(sensor, musica):
+    """Fase 4: alerta e danca propria com musica (sem o braco direito)."""
     print("\n=== FASE 4: ANORMALIDADE DETECTADA ({}) ===".format(sensor.upper()))
     estado.atualizar(fase="Alerta", mensagem="Detectado: {}. Dancando.".format(sensor))
     robo.led_alerta()
-    print("[*] Dancando '{}'...".format(danca))
-    robo.tocar_movimento(danca)
-    print("[*] Voltando a posicao padrao.")
-    robo.resetar()
+    print("[*] Dancando com a musica '{}'...".format(musica))
+    coreografia.dancar(musica)
+    robo.postura_padrao()
     robo.led_normal()

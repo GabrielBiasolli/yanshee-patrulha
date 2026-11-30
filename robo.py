@@ -1,35 +1,168 @@
 # -*- coding: utf-8 -*-
-"""Acoes do Yanshee via YanAPI: movimentos, LED e lista de dancas."""
+"""Acoes do Yanshee via YanAPI, todas passando pelas travas de seguranca
+do braco direito (veja seguranca.py e config.py)."""
+
+import os
+import time
 
 import YanAPI
 
 import config
+from seguranca import BracoDireitoBloqueado
+
+# Faixa de angulo permitida por servo (documentacao oficial da YanAPI).
+FAIXA_SERVO = {
+    "LeftShoulderRoll": (0, 180), "LeftShoulderFlex": (0, 180),
+    "LeftElbowFlex": (0, 180), "NeckLR": (15, 165),
+}
+
+
+class MovimentoNaoLiberado(Exception):
+    """Movimento pre-gravado fora de MOVIMENTOS_LIBERADOS."""
 
 
 def iniciar():
     YanAPI.yan_api_init(config.ROBO_IP)
+    # Levantar sozinho depois de uma queda usa os bracos: desligado.
+    try:
+        YanAPI.set_robot_fall_management_state(False)
+    except Exception as erro:
+        print("[!] Nao consegui desligar o levantar-sozinho: {}".format(erro))
 
 
-def tocar_movimento(nome, direcao="", repeat=1):
-    """Executa um movimento e so retorna quando ele termina."""
+def liberado(nome):
+    return nome in config.MOVIMENTOS_LIBERADOS
+
+
+def giro_liberado():
+    return liberado("turn around")
+
+
+def _exigir_liberado(nome):
+    if not liberado(nome):
+        raise MovimentoNaoLiberado(
+            "'{}' nao esta em MOVIMENTOS_LIBERADOS (rode diagnostico.py)".format(nome))
+
+
+# --- Movimentos pre-gravados ---------------------------------------------------
+
+def tocar_movimento(nome, direcao="", repeat=1, checar=True):
+    """Executa um movimento pre-gravado e so retorna quando ele termina."""
+    if checar:
+        _exigir_liberado(nome)
     resultado = YanAPI.sync_play_motion(name=nome, direction=direcao,
-                                        speed=config.VELOCIDADE, repeat=repeat)
-    if isinstance(resultado, dict) and resultado.get("code", 0) != 0:
+                                        speed="normal", repeat=repeat)
+    if resultado is False or (isinstance(resultado, dict)
+                              and resultado.get("code", 0) != 0):
         print("[!] Movimento '{}' retornou: {}".format(nome, resultado))
     return resultado
 
 
+def girar(direcao, repeat=1, checar=True):
+    tocar_movimento("turn around", direcao, repeat, checar)
+
+
+def postura_padrao():
+    """Volta a posicao padrao, se o reset estiver liberado."""
+    if liberado("reset"):
+        tocar_movimento("reset")
+    else:
+        print("[*] 'reset' nao liberado: robo fica na posicao atual.")
+
+
+# --- Caminhada por passos (sem balancar os bracos) ----------------------------------
+
+def andar(velocidade_frente, velocidade_lateral, passos=None, checar=True):
+    """Caminha com o modo de passos da YanAPI, sempre com wave=False
+    (bracos parados), e sai do modo de caminhada no fim."""
+    if checar:
+        _exigir_liberado("passo")
+    if passos is None:
+        passos = config.PASSOS_POR_COMANDO
+    YanAPI.sync_do_motion_gait(speed_v=velocidade_frente,
+                               speed_h=velocidade_lateral,
+                               steps=passos, period=config.PERIODO_PASSO,
+                               wave=False)
+    sair_da_caminhada()
+
+
+def sair_da_caminhada(limite=10.0):
+    try:
+        YanAPI.exit_motion_gait()
+    except Exception as erro:
+        print("[!] Falha ao sair da caminhada: {}".format(erro))
+        return
+    fim = time.time() + limite
+    while time.time() < fim:   # 7 = saiu do modo de caminhada, 8 = ocioso
+        try:
+            estado = YanAPI.get_motion_gait_state()
+            if estado.get("data", {}).get("status") in (7, 8):
+                return
+        except Exception:
+            return
+        time.sleep(0.2)
+
+
+# --- Acoes do trajeto ----------------------------------------------------------------
+
 def executar_passo(acao):
-    """Executa uma acao do trajeto ("frente", "esquerda", "direita", "giro_180")."""
-    nome, direcao = config.MOVIMENTOS[acao]
-    repeat = config.REPEAT_GIRO_180 if acao == "giro_180" else config.REPEAT_PASSO
-    print("[>] {} ({} {} x{})".format(acao, nome, direcao, repeat))
-    tocar_movimento(nome, direcao, repeat)
+    """Executa "frente", "tras", "esquerda", "direita" ou "giro_180".
+
+    Com o giro liberado, esquerda/direita giram o robo. Sem ele, viram
+    passos laterais.
+    """
+    print("[>] {}".format(acao))
+    if acao == "frente":
+        andar(config.VELOCIDADE_FRENTE, 0)
+    elif acao == "tras":
+        andar(-config.VELOCIDADE_FRENTE, 0)
+    elif acao in ("esquerda", "direita"):
+        if giro_liberado():
+            girar("left" if acao == "esquerda" else "right")
+        else:
+            sinal = 1 if acao == "esquerda" else -1
+            andar(0, sinal * config.VELOCIDADE_LATERAL)
+    elif acao == "giro_180":
+        girar("left", config.REPEAT_GIRO_180)
+    else:
+        raise ValueError("acao desconhecida: {}".format(acao))
 
 
-def resetar():
-    tocar_movimento("reset")
+# --- Servos individuais (danca) -----------------------------------------------
 
+def ler_servos(nomes):
+    resposta = YanAPI.get_servos_angles(list(nomes))
+    dados = resposta.get("data", {}) if isinstance(resposta, dict) else {}
+    return dict((nome, int(dados[nome])) for nome in nomes)
+
+
+def mover_servos(angulos, duracao_ms):
+    """Move servos individuais. RECUSA qualquer servo do braco direito e
+    limita cada angulo a faixa permitida. Espera o movimento terminar."""
+    proibidos = [nome for nome in angulos if nome in config.BRACO_DIREITO]
+    if proibidos:
+        raise BracoDireitoBloqueado(
+            "Comando recusado: tentou mexer {}".format(proibidos))
+    # So os servos de FAIXA_SERVO (braco esquerdo e cabeca) podem ser
+    # comandados individualmente; pernas ficam de fora para o robo nao cair.
+    desconhecidos = [nome for nome in angulos if nome not in FAIXA_SERVO]
+    if desconhecidos:
+        raise ValueError("Servos nao permitidos na danca: {}".format(desconhecidos))
+
+    seguros = {}
+    for nome, angulo in angulos.items():
+        minimo, maximo = FAIXA_SERVO[nome]
+        seguros[nome] = int(max(minimo, min(maximo, angulo)))
+
+    duracao_ms = int(max(200, min(4000, duracao_ms)))
+    inicio = time.time()
+    YanAPI.set_servos_angles(seguros, duracao_ms)
+    restante = duracao_ms / 1000.0 - (time.time() - inicio)
+    if restante > 0:
+        time.sleep(restante)
+
+
+# --- LED -------------------------------------------------------------------------
 
 def definir_led(cor, modo):
     try:
@@ -46,37 +179,57 @@ def led_alerta():
     definir_led(*config.LED_ALERTA)
 
 
-def _extrair_nomes(dado):
-    """Achata a resposta de get_motion_list_value() numa lista de nomes,
-    seja ela lista, dicionario por categoria ou lista de {"name": ...}."""
-    if isinstance(dado, str):
-        return [dado]
-    if isinstance(dado, dict):
-        if "name" in dado:
-            return [str(dado["name"])]
-        dado = list(dado.values())
-    nomes = []
-    if isinstance(dado, (list, tuple)):
-        for item in dado:
-            nomes.extend(_extrair_nomes(item))
-    return nomes
+# --- Musica ------------------------------------------------------------------------
 
-
-def resolver_nome_danca():
-    """Confere se a danca existe no robo e devolve o nome a usar."""
+def _musicas_no_robo():
     try:
-        nomes = _extrair_nomes(YanAPI.get_motion_list_value())
+        resposta = YanAPI.get_media_music_list()
+        lista = resposta.get("data", {}).get("music", [])
+        return [str(item.get("name", item)) if isinstance(item, dict) else str(item)
+                for item in lista]
     except Exception as erro:
-        print("[!] Nao consegui listar os movimentos: {}".format(erro))
-        return config.NOME_DANCA_SHAKIRA
+        print("[!] Nao consegui listar as musicas: {}".format(erro))
+        return []
 
-    if config.NOME_DANCA_SHAKIRA in nomes:
-        return config.NOME_DANCA_SHAKIRA
-    for nome in nomes:
-        if any(palavra in nome.lower() for palavra in config.PALAVRAS_DANCA):
-            print("[!] '{}' nao existe; usando '{}'.".format(
-                config.NOME_DANCA_SHAKIRA, nome))
-            return nome
-    print("[!] Danca '{}' nao encontrada. Movimentos no robo: {}".format(
-        config.NOME_DANCA_SHAKIRA, nomes))
-    return config.NOME_DANCA_SHAKIRA
+
+def preparar_musica():
+    """Garante que a musica da danca esta no robo. Devolve o nome a tocar,
+    ou None se nao houver musica nenhuma."""
+    musicas = _musicas_no_robo()
+    if config.NOME_MUSICA in musicas:
+        return config.NOME_MUSICA
+
+    pasta = os.path.dirname(os.path.abspath(__file__))
+    arquivo = os.path.join(pasta, config.ARQUIVO_MUSICA)
+    if os.path.exists(arquivo):
+        print("[*] Enviando {} para o robo...".format(config.ARQUIVO_MUSICA))
+        try:
+            YanAPI.upload_media_music(arquivo)
+            return os.path.basename(arquivo)
+        except Exception as erro:
+            print("[!] Falha ao enviar a musica: {}".format(erro))
+
+    if musicas:
+        print("[!] '{}' nao encontrada; usando '{}'. Musicas no robo: {}".format(
+            config.NOME_MUSICA, musicas[0], musicas))
+        return musicas[0]
+    print("[!] Nenhuma musica disponivel: a danca sera sem som.")
+    return None
+
+
+def tocar_musica(nome):
+    """Comeca a tocar e retorna na hora (a danca acontece junto)."""
+    if not nome:
+        return
+    try:
+        YanAPI.set_robot_volume_value(config.VOLUME_MUSICA)
+        YanAPI.start_play_music(nome)
+    except Exception as erro:
+        print("[!] Falha ao tocar a musica: {}".format(erro))
+
+
+def parar_musica():
+    try:
+        YanAPI.stop_play_music()
+    except Exception:
+        pass

@@ -3,9 +3,12 @@
 """
 Patrulha Yanshee - ponto de entrada.
 
-  config.py    constantes configuraveis (pinos, controle, tempos, danca)
-  robo.py      YanAPI: movimentos, LED, lista de dancas
-  sensores.py  RPi.GPIO: som e PIR com anti-falso positivo
+  config.py      constantes configuraveis (pinos, controle, tempos, danca)
+  seguranca.py   protecao do braco direito: vigia e parada de emergencia
+  diagnostico.py mede quais movimentos mexem o braco direito (rodar antes)
+  robo.py        YanAPI: caminhada, giro, servos, LED e musica
+  coreografia.py danca propria com musica (so braco esquerdo e cabeca)
+  sensores.py    RPi.GPIO: som e PIR com anti-falso positivo
   controle.py  evdev: leitura do controle USB 8-bit
   web.py       controle pelo celular (pagina com botoes) para testes
   teclado.py   substituto do controle para testes (comandos no terminal)
@@ -25,6 +28,7 @@ um print() com acento derruba o programa com UnicodeEncodeError.
 import config
 import patrulha
 import robo
+import seguranca
 import sensores
 
 
@@ -69,17 +73,37 @@ def abrir_entrada(entrada):
         return web, web.abrir()
 
 
+def verificar_liberacao():
+    """Sem a caminhada liberada pelo diagnostico, o robo nao patrulha."""
+    if not robo.liberado("passo"):
+        print("[!] A caminhada ('passo') nao esta em MOVIMENTOS_LIBERADOS.")
+        print("    Rode antes, com os fios DESCONECTADOS:  sudo python3 diagnostico.py")
+        print("    e copie para o config.py a linha que ele sugerir.")
+        return False
+    print("[+] Movimentos liberados: {}".format(config.MOVIMENTOS_LIBERADOS))
+    return True
+
+
 def main():
     entrada = None
     dispositivo = None
+    vigia = None
     try:
         entrada = escolher_entrada()
         robo.iniciar()
-        sensores.configurar()
-        danca = robo.resolver_nome_danca()
-        print("[+] Danca de alerta: '{}'".format(danca))
 
-        robo.resetar()
+        # O vigia comeca ANTES de qualquer movimento e roda ate o fim.
+        vigia = seguranca.Vigia(proteger=True)
+        vigia.start()
+        print("[+] Vigia do braco direito ativo. Posicao: {}".format(vigia.base))
+        if not verificar_liberacao():
+            return
+
+        sensores.configurar()
+        musica = robo.preparar_musica()
+        print("[+] Musica da danca: '{}'".format(musica))
+
+        robo.postura_padrao()
         robo.led_normal()
 
         if entrada is None:
@@ -91,22 +115,38 @@ def main():
 
         sensor = patrulha.patrulhar(trajeto)
         if sensor == "parada":
-            print("\n[!] Patrulha parada pela pagina. Voltando ao reset.")
-            robo.resetar()
+            print("\n[!] Patrulha parada pela pagina.")
+            robo.postura_padrao()
             robo.led_normal()
         else:
-            patrulha.reagir_anormalidade(sensor, danca)
+            patrulha.reagir_anormalidade(sensor, musica)
         print("\n[+] Missao concluida. Encerrando.")
 
     except KeyboardInterrupt:
-        print("\n[!] Interrompido pelo usuario. Voltando ao reset.")
-        try:
-            robo.resetar()
-            robo.led_normal()
-        except Exception as erro:
-            print("[!] Falha ao resetar o robo: {}".format(erro))
+        if seguranca.violado():
+            # Nao reseta: o reset tambem poderia mexer o braco.
+            print("[!] Programa parado pelo vigia. O robo NAO foi resetado.")
+            print("    Motivo: {}".format(seguranca.violado()))
+        else:
+            print("\n[!] Interrompido pelo usuario.")
+            try:
+                seguranca.parada_de_emergencia()
+                robo.postura_padrao()
+                robo.led_normal()
+            except Exception as erro:
+                print("[!] Falha ao parar o robo: {}".format(erro))
+
+    except (seguranca.BracoDireitoBloqueado, robo.MovimentoNaoLiberado) as erro:
+        seguranca.parada_de_emergencia()
+        print("[!] Bloqueado por seguranca: {}".format(erro))
+
+    except Exception:
+        seguranca.parada_de_emergencia()
+        raise
 
     finally:
+        if vigia is not None:
+            vigia.parar()
         if dispositivo is not None:
             entrada.fechar(dispositivo)
         sensores.liberar()
@@ -128,8 +168,14 @@ if __name__ == "__main__":
 #                               # aperte direcional/START e anote type/code/value
 #      ls -l /dev/input/by-id/  # mostra qual eventX e o joystick
 #
-# 2) Listar os nomes exatos dos movimentos/dancas salvos no robo:
-#      python3 -c "import YanAPI; YanAPI.yan_api_init('127.0.0.1'); print(YanAPI.get_motion_list_value())"
+# 2) Descobrir quais movimentos nao mexem o braco direito (fios DESCONECTADOS):
+#      sudo python3 diagnostico.py
 #
-# 3) Rodar (de dentro da pasta do projeto):
+# 3) Listar as musicas que ja estao no robo:
+#      python3 -c "import YanAPI; YanAPI.yan_api_init('127.0.0.1'); print(YanAPI.get_media_music_list())"
+#
+# 4) Testar so a danca:
+#      sudo python3 coreografia.py
+#
+# 5) Rodar (de dentro da pasta do projeto):
 #      sudo python3 main.py

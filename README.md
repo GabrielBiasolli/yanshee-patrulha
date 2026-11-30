@@ -43,6 +43,8 @@ sudo python3 main.py
 
 Rode sempre de dentro da pasta do projeto. O `YanAPI` e o `RPi.GPIO` já vêm no Yanshee.
 
+**Primeira vez?** Siga o roteiro passo a passo em [COMO_TESTAR.md](COMO_TESTAR.md).
+
 O programa procura sozinho o controle USB conectado. Se não encontrar o controle, ou se o `evdev` não estiver instalado, ele avisa e usa o **modo web**: o terminal mostra um endereço para abrir no celular.
 
 ### Modos de entrada
