@@ -1,0 +1,106 @@
+# Modos de teste: controle e movimento livre
+
+| Programa | Para quê | O robô se mexe? |
+|---|---|---|
+| `teste_controle.py` | Conferir e calibrar o controle | **Não** |
+| `livre.py` | Andar à vontade e testar a dança | Sim |
+| `coreografia.py` | Testar só a dança | Só braço esquerdo e cabeça |
+
+Rode sempre de dentro da pasta do projeto, com `sudo`.
+
+---
+
+## 1. Teste e calibração do controle
+
+Funciona com 8BitDo e controles genéricos ligados por USB (cabo ou receptor). Cada modelo, e cada **modo** do mesmo modelo, manda códigos diferentes. Por isso, calibre antes de usar.
+
+### 1.1 Calibrar
+
+```bash
+sudo python3 teste_controle.py calibrar
+```
+
+O programa pede, um por um: cima, baixo, esquerda, direita, START, o botão de **dançar** e o botão de **sair**. Aperte e solte. No fim ele grava o `controle_mapa.json`.
+
+- **Ctrl+C** cancela sem gravar.
+- O arquivo é específico do controle: ele fica no robô e não vai para o git.
+- **Recalibre** se trocar de controle ou mudar o modo dele.
+- Para voltar ao padrão do `config.py`: `rm controle_mapa.json`.
+
+### 1.2 Conferir
+
+```bash
+sudo python3 teste_controle.py
+```
+
+Cada aperto mostra o código recebido e o comando entendido:
+
+```
+tipo 3  codigo   1 (ABS_Y)  valor      0   comando: frente
+tipo 1  codigo 289 (BTN_THUMB)  valor      1   comando: danca
+```
+
+Linhas com `comando: -` são normais ao soltar o botão. **Ctrl+C** mostra o resumo do que foi reconhecido e do que faltou.
+
+### 1.3 Se o controle não aparecer
+
+O programa lista os dispositivos que o robô enxerga.
+
+1. O controle não está na lista: confira o cabo ou receptor e rode `lsusb` antes e depois de conectar.
+2. Aparece no `lsusb`, mas não na lista: o sistema do robô pode não ter driver para o modo atual. Muitos 8BitDo têm mais de um modo (D-input, X-input, Switch). **Veja no manual do seu modelo como trocar** e teste outro; o D-input costuma ser o mais compatível com Linux antigo.
+3. Há mais de um joystick: fixe `DEVICE_PATH` no `config.py` (ex.: `"/dev/input/event2"`).
+
+---
+
+## 2. Modo livre
+
+Move o robô sem sensores e sem patrulha.
+
+```bash
+sudo python3 livre.py              # usa MODO_ENTRADA do config.py
+sudo python3 livre.py controle     # só o controle; sem ele, encerra
+sudo python3 livre.py web          # botões no celular
+sudo python3 livre.py teclado      # pelo SSH
+```
+
+Sem argumento e sem controle conectado, o programa cai sozinho no `web`.
+
+### Comandos
+
+| Ação | Controle | Celular | Teclado (+ ENTER) |
+|---|---|---|---|
+| Frente | ↑ | ↑ | `w` |
+| Ré | ↓ | ↓ | `s` |
+| Esquerda | ← | ← | `a` |
+| Direita | → | → | `d` |
+| Dançar / parar a dança | botão de dançar | DANÇAR / PARAR | `m` |
+| Sair | botão de sair | SAIR | `q` |
+
+- **Cada toque executa um comando inteiro** (`PASSOS_POR_COMANDO` passos). Segurar o direcional não faz o robô andar sem parar.
+- O que for apertado **enquanto o robô anda** é descartado.
+- Esquerda e direita dão **passos laterais**. Se `"turn around"` estiver liberado, elas passam a **girar** o robô.
+- A dança dura `DURACAO_DANCA` segundos. Apertar dançar ou sair encerra antes (no fim do passo da coreografia). Para fechar o programa depois, aperte sair de novo.
+
+### Parar
+
+- **Sair**: encerra normalmente, entre um comando e outro.
+- **Ctrl+C** no terminal: para na hora, inclusive no meio de um movimento. Mantenha o terminal SSH à mão.
+- O botão **não** interrompe uma caminhada em andamento.
+
+### Travas de segurança
+
+As mesmas da missão:
+
+- Andar exige `"passo"` em `MOVIMENTOS_LIBERADOS` (veja o `diagnostico.py`). Sem isso, as setas só avisam no terminal.
+- A dança funciona sem liberação, porque usa só o braço esquerdo e o pescoço.
+- O vigia interrompe tudo se o braço direito sair do lugar. Se isso acontecer com o robô parado esperando comando, os movimentos param na hora, mas o programa só encerra no próximo comando.
+
+---
+
+## 3. Só a dança
+
+```bash
+sudo python3 coreografia.py
+```
+
+No primeiro teste, use `AMPLITUDE_DANCA = 0.5` no `config.py`. Se o braço esquerdo ou o cotovelo forem para o lado errado, troque `SENTIDO_LEVANTAR_BRACO` ou `SENTIDO_DOBRAR_COTOVELO` para `-1`. No fim, o programa mostra o maior desvio medido no braço direito.

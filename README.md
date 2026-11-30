@@ -2,10 +2,29 @@
 
 Patrulha autônoma para o robô humanoide **UBTECH Yanshee** (Raspberry Pi 3B, Python 3.5).
 
-1. **Gravação (teach-in):** o usuário guia o robô com um controle USB 8-bit (frente, esquerda, direita). Cada passo é executado e gravado. START encerra.
-2. **Patrulha:** o robô percorre o trajeto em ida e volta. No fim, gira 180° e faz o caminho inverso, com esquerda e direita trocadas.
+1. **Gravação (teach-in):** o usuário guia o robô com um controle USB (8BitDo ou genérico): frente, esquerda, direita. Cada passo é executado e gravado. START encerra.
+2. **Patrulha:** o robô percorre o trajeto em ida e volta. Com o giro liberado, vira 180° no fim; sem ele, volta de ré.
 3. **Detecção:** a cada passo, o robô para e escuta um sensor de som e um PIR. O que os sensores captam enquanto ele anda é descartado, para que o barulho dos servos não dispare alarme.
-4. **Reação:** ao detectar som alto ou movimento, pisca o LED vermelho, dança a música da Shakira, volta ao `reset` e encerra.
+4. **Reação:** ao detectar som alto ou movimento, pisca o LED vermelho, dança uma coreografia própria com música e encerra.
+
+**O braço direito nunca se mexe** (os fios dos sensores passam por ele).
+
+## Teste rápido do controle
+
+Um arquivo só, sem instalação do projeto nem calibração: o direcional move o robô. **Desconecte antes os fios dos sensores.**
+
+```bash
+git clone https://github.com/GabrielBiasolli/yanshee-patrulha.git
+cd yanshee-patrulha
+sudo python3 teste_controle_simples.py
+```
+
+Se aparecer `evdev nao instalado`: `sudo apt-get install python3-evdev`.
+
+## Documentação
+
+- [COMO_TESTAR.md](COMO_TESTAR.md): guia de trabalho no robô, do setup aos testes finais. **Comece por aqui.**
+- [MODOS_DE_TESTE.md](MODOS_DE_TESTE.md): teste e calibração do controle, modo livre e dança.
 
 ## Hardware
 
@@ -21,9 +40,14 @@ Patrulha autônoma para o robô humanoide **UBTECH Yanshee** (Raspberry Pi 3B, P
 | Arquivo | Responsabilidade |
 |---|---|
 | `config.py` | Todas as constantes configuráveis |
-| `robo.py` | YanAPI: movimentos, LED, lista de danças |
+| `robo.py` | YanAPI: caminhada, giro, servos, LED e música |
+| `seguranca.py` | Vigia do braço direito e parada de emergência |
+| `diagnostico.py` | Mede quais movimentos mexem o braço direito |
+| `coreografia.py` | Dança com música |
 | `sensores.py` | RPi.GPIO: som e PIR |
-| `controle.py` | evdev: controle USB 8-bit |
+| `controle.py` | evdev: controle USB e mapeamento |
+| `teste_controle.py` | Testa e calibra o controle |
+| `livre.py` | Modo livre: andar e dançar |
 | `web.py` | Controle pelo celular (página com botões) |
 | `teclado.py` | Substituto do controle pelo terminal |
 | `estado.py` | Estado da missão exibido na página |
@@ -37,13 +61,13 @@ No terminal do robô (SSH):
 ```bash
 git clone https://github.com/GabrielBiasolli/yanshee-patrulha.git
 cd yanshee-patrulha
-./instalar.sh          # uma vez: instala evdev e evtest
+sh instalar.sh                              # uma vez: instala evdev e evtest
+sudo python3 teste_controle.py calibrar     # uma vez por controle
+sudo python3 diagnostico.py                 # fios dos sensores DESCONECTADOS
 sudo python3 main.py
 ```
 
-Rode sempre de dentro da pasta do projeto. O `YanAPI` e o `RPi.GPIO` já vêm no Yanshee.
-
-**Primeira vez?** Siga o roteiro passo a passo em [COMO_TESTAR.md](COMO_TESTAR.md).
+Rode sempre de dentro da pasta do projeto. O `YanAPI` e o `RPi.GPIO` já vêm no Yanshee. A patrulha só roda depois que o resultado do diagnóstico estiver em `MOVIMENTOS_LIBERADOS`.
 
 O programa procura sozinho o controle USB conectado. Se não encontrar o controle, ou se o `evdev` não estiver instalado, ele avisa e usa o **modo web**: o terminal mostra um endereço para abrir no celular.
 
@@ -51,8 +75,8 @@ O programa procura sozinho o controle USB conectado. Se não encontrar o control
 
 Escolha em `MODO_ENTRADA`, no `config.py`:
 
-- `"controle"` (padrão): controle USB 8-bit via `evdev`.
-- `"web"` (para testes): o robô serve uma página em `http://<IP_DO_ROBO>:8000`. Pelo celular, na mesma rede Wi-Fi, você tem as setas, o START, botões para simular o som e o movimento, e um **PARAR PATRULHA**, que volta o robô ao `reset` sem dançar.
+- `"controle"` (padrão): controle USB via `evdev`.
+- `"web"` (para testes): o robô serve uma página em `http://<IP_DO_ROBO>:8000`. Pelo celular, na mesma rede Wi-Fi, você tem as setas, o START, botões para simular o som e o movimento, e um **PARAR PATRULHA**, que encerra sem dançar.
 - `"teclado"`: grave o trajeto digitando `w` (frente), `a` (esquerda), `d` (direita) e `p` (START) no terminal via SSH.
 - `"fixo"`: pula a gravação e patrulha direto o `TRAJETO_FIXO`.
 
@@ -60,8 +84,6 @@ Nesses modos o `evdev` não é necessário.
 
 ## Calibração
 
-- `REPEAT_GIRO_180`: ajuste no chão até o giro dar ~180°.
-- `BOTAO_START` e eixos do direcional: confirme com `sudo evtest`. `DEVICE_PATH = None` detecta o controle sozinho; só fixe o caminho se houver mais de um joystick.
-- `NOME_DANCA_SHAKIRA`: confirme o nome exato com
-  `python3 -c "import YanAPI; YanAPI.yan_api_init('127.0.0.1'); print(YanAPI.get_motion_list_value())"`.
-  Se o nome não existir, o programa procura na lista algo com "waka" ou "shakira".
+- Controle: `sudo python3 teste_controle.py calibrar`. `DEVICE_PATH = None` detecta o controle sozinho.
+- Movimentos: `sudo python3 diagnostico.py`, depois `MOVIMENTOS_LIBERADOS`.
+- Caminhada, giro e dança: veja as fases 3 e 4 do [guia](COMO_TESTAR.md).

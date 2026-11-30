@@ -1,198 +1,325 @@
-# Como testar a patrulha no Yanshee
+# Guia de trabalho no robô
 
-Um roteiro do zero até o teste completo, dividido em etapas. Cada etapa testa uma coisa nova sobre a anterior: se algo falhar, você sabe onde procurar.
+Do robô desligado até a patrulha completa. Siga na ordem: cada fase só começa quando a anterior passou. Se algo falhar, o problema está na fase atual.
 
-| Etapa | O que testa | Precisa de |
+| Fase | O que faz | O robô se mexe? | Fios dos sensores |
+|---|---|---|---|
+| 0. Preparação no PC | Código atualizado e material | — | — |
+| 1. Ambiente do robô | Acesso, versões, instalação | Não | Desconectados |
+| 2. Primeiras validações e controle USB | Comunicação, servos, música e **o controle movendo o robô** | **Sim** (a partir de 2.5) | **Desconectados** |
+| 3. Dança e diagnóstico completo | Dança, giro e braço direito | Sim | **Desconectados** |
+| 4. Modo livre | Ajustar caminhada e dança | Sim | Desconectados |
+| 5. Sensores | Ligar e calibrar | Não | Ligando |
+| 6. Testes de fato | Missão completa | Sim | Conectados |
+
+---
+
+## Regras que valem sempre
+
+1. **O braço direito nunca pode se mexer.** Os fios dos sensores passam por ele.
+2. **Desligue o robô antes de mexer em qualquer fio.**
+3. **Chão plano e livre**, 2 m em volta, nunca em cima de mesa.
+4. Uma pessoa fica ao lado do robô, pronta para segurá-lo; outra no terminal, com o dedo no **Ctrl+C**.
+5. O robô **não se levanta sozinho** depois de cair (o programa desliga essa função, porque ela usa os braços). Levante com a mão, sem forçar os servos.
+6. Não rode movimentos pela `YanAPI` direto no terminal: assim não há trava nem vigia.
+
+### Como a proteção funciona
+
+| Camada | Onde | O que faz |
 |---|---|---|
-| 1. Preparar | Acesso ao robô, instalação | PC, robô no Wi-Fi |
-| 2. Checagens paradas | Dança e giro, sem patrulha | Só o robô |
-| 3. Teste pelo celular | Gravação, patrulha, reação | Celular |
-| 4. Sensores reais | Som, PIR, anti-falso positivo | Sensores ligados |
-| 5. Controle 8-bit | A versão final | Controle USB |
+| Recusa de comando | `robo.py` | Não aceita comando para servo do braço direito |
+| Lista de liberados | `config.py` | Movimento pré-gravado só roda se o diagnóstico aprovou |
+| Vigia | `seguranca.py` | Lê o braço direito o tempo todo e para tudo se ele sair mais de 5° |
 
-Dá para parar a qualquer momento com **Ctrl+C** no terminal: o robô volta à posição padrão e o GPIO é liberado.
+O vigia **reage** depois que o braço já se mexeu; ele não impede o primeiro movimento. Por isso o diagnóstico é feito com os fios soltos.
 
 ---
 
-## Antes de começar
+## Fase 0: Preparação no PC
 
-- Robô com bateria carregada.
-- Um PC ou notebook com terminal. No Windows, o PowerShell já tem `ssh` e `scp`.
-- Um celular, para as etapas 3 e 4.
-- **Chão plano e livre**, com uns 2 metros em volta e longe de beiradas de mesa. O robô vai andar sozinho.
+### 0.1 Enviar o código atualizado
 
----
-
-## Etapa 1: Preparar o robô
-
-### 1.1 Conectar no Wi-Fi e descobrir o IP
-
-1. Pelo app do Yanshee, conecte o robô na mesma rede Wi-Fi do PC.
-2. Anote o **IP do robô**, que aparece no app (ex.: `192.168.0.42`).
-
-> Se a rede da faculdade bloquear a comunicação entre aparelhos, use o **hotspot do celular**: conecte o robô e o PC (e depois o celular) nele.
-
-### 1.2 Entrar no robô por SSH
+O robô baixa o projeto do GitHub. **O que não foi enviado não chega nele.**
 
 ```bash
-ssh pi@192.168.0.42
+git status
+git add -A
+git commit -m "sua mensagem"
+git push
 ```
 
-O usuário costuma ser `pi` e a senha padrão costuma ser `raspberry`. Se não funcionar, confira com o professor ou no manual do robô.
+### 0.2 Música da dança (opcional)
 
-### 1.3 Baixar o projeto
+Coloque um `.mp3` ou `.wav` em `musica/danca.mp3` dentro do projeto. Sem ele, o programa usa a primeira música que já estiver no robô.
 
-**Com internet no robô:**
+### 0.3 Levar
+
+- Robô com bateria carregada, e o carregador.
+- Notebook com terminal (no Windows, o PowerShell já tem `ssh` e `scp`).
+- Celular.
+- Controle e o cabo ou receptor USB dele.
+- Sensor de som (KY-037/038), PIR (HC-SR501) e jumpers.
+
+---
+
+## Fase 1: Ambiente do robô
+
+### O ambiente esperado
+
+| Item | Versão / valor |
+|---|---|
+| Placa | Raspberry Pi 3 |
+| Sistema | Raspbian Stretch (Debian 9) |
+| Python | **3.5** (3.5.3) |
+| `YanAPI`, `RPi.GPIO` | Já instalados no robô |
+| `evdev` | Instalar (pacote `python3-evdev`) |
+
+A versão do sistema e do Python vem do que a equipe registrou em um projeto anterior neste robô. Confirme no passo 1.3.
+
+### 1.1 Rede
+
+1. Pelo app do Yanshee, conecte o robô à mesma rede Wi-Fi do notebook.
+2. Anote o IP que o app mostra.
+
+> Se a rede da faculdade bloquear a comunicação entre aparelhos, use o **hotspot do celular** para o robô e o notebook.
+
+### 1.2 Acesso
+
+```bash
+ssh pi@IP_DO_ROBO
+```
+
+O usuário costuma ser `pi` e a senha padrão `raspberry`. Se não entrar, confirme com o professor.
+
+### 1.3 Conferir as versões
+
+```bash
+python3 --version
+cat /etc/os-release
+python3 -c "import YanAPI, RPi.GPIO; print('YanAPI e GPIO OK')"
+df -h /
+```
+
+Esperado: `Python 3.5.x`, `stretch`, a mensagem de OK e algum espaço livre. Se o Python for outro, anote e siga: o código também roda em versões mais novas, mas as instruções de instalação mudam.
+
+**Não atualize o sistema** (`apt upgrade`, `dist-upgrade`) **nem o `pip`.** O robô é compartilhado e o software da UBTECH depende das versões instaladas.
+
+### 1.4 Baixar o projeto
 
 ```bash
 git clone https://github.com/GabrielBiasolli/yanshee-patrulha.git
 cd yanshee-patrulha
 ```
 
-**Sem internet no robô:** copie do PC. Rode isto **no PC**, não no robô:
+Já clonou antes: `cd yanshee-patrulha && git pull`.
+
+Sem internet no robô, copie do notebook (rode **no notebook**):
 
 ```bash
-scp -r C:/caminho/para/yanshee-patrulha pi@192.168.0.42:~/yanshee-patrulha
+scp -r CAMINHO/DO/PROJETO pi@IP_DO_ROBO:~/yanshee-patrulha
 ```
 
-Depois, no robô: `cd ~/yanshee-patrulha`
-
-**Já clonou antes?** Só atualize: `git pull`
-
-### 1.4 Instalar as dependências
+### 1.5 Instalar as dependências
 
 ```bash
-./instalar.sh
+sh instalar.sh
 ```
 
-No fim, ele mostra:
+No fim devem aparecer `evdev OK`, `YanAPI OK` e `RPi.GPIO OK`.
 
-```
-[+] evdev OK
-[+] YanAPI OK
-[+] RPi.GPIO OK
+**Se o `apt` der erro 404 ou "Unable to locate package":** o Stretch saiu dos servidores principais. Rode `sudo apt-get update`. Se ele também der 404, **com a autorização do professor**, aponte para o repositório de versões antigas:
+
+```bash
+sudo cp /etc/apt/sources.list /etc/apt/sources.list.bak
+sudo sed -i 's|raspbian.raspberrypi.org|legacy.raspbian.org|' /etc/apt/sources.list
+sudo apt-get update
+sh instalar.sh
 ```
 
-- Se aparecer `Permission denied`, rode `sh instalar.sh`.
-- Se o `evdev` não instalar (sem internet, por exemplo), **pode seguir**: sem ele o programa usa o celular no lugar do controle. Só a etapa 5 depende dele.
+Se o `apt` falhar, o script tenta `pip3 install evdev==1.3.0`, que precisa compilar (`gcc` e `python3-dev`). Se nada funcionar, **siga mesmo assim**: sem `evdev` o programa usa o celular no lugar do controle.
+
+### 1.6 Conferir o código no Python do robô
+
+```bash
+python3 -m py_compile *.py && echo CODIGO OK
+```
 
 ---
 
-## Etapa 2: Checagens com o robô parado
+## Fase 2: Primeiras validações e controle USB
 
-Antes de deixar o robô patrulhar, confira as duas coisas que mais variam de robô para robô.
+De 2.1 a 2.4 o robô não se mexe. Em 2.5 e 2.6 ele anda: **fios dos sensores desconectados**.
 
-### 2.1 Nome da dança
-
-Liste os movimentos salvos no robô:
+### 2.1 Comunicação com o robô e bateria
 
 ```bash
-python3 -c "import YanAPI; YanAPI.yan_api_init('127.0.0.1'); print(YanAPI.get_motion_list_value())"
+python3 -c "import YanAPI; YanAPI.yan_api_init('127.0.0.1'); print(YanAPI.get_robot_battery_info())"
 ```
 
-Procure a dança da Shakira na lista e teste-a sozinha, trocando `NOME` pelo nome exato:
+Esperado: `'code': 0` e o percentual da bateria. Abaixo de uns 50%, carregue antes de testar caminhada.
+
+### 2.2 Leitura do braço direito
+
+O vigia depende disso:
 
 ```bash
-python3 -c "import YanAPI; YanAPI.yan_api_init('127.0.0.1'); print(YanAPI.sync_play_motion(name='NOME'))"
+python3 -c "
+import robo, seguranca, time
+robo.iniciar()
+for i in range(10):
+    print(seguranca.ler_braco_direito()); time.sleep(0.5)"
 ```
 
-Se o nome for diferente de `WakaWaka`, ajuste no `config.py`:
+Esperado: três ângulos, quase sem variar (1 ou 2 graus de ruído). Se vier `None`, **pare aqui**: sem leitura, o programa não deixa o robô se mexer.
+
+### 2.3 Música
 
 ```bash
-nano config.py
+python3 -c "
+import robo, time
+robo.iniciar()
+m = robo.preparar_musica()
+print('musica:', m)
+robo.tocar_musica(m); time.sleep(8); robo.parar_musica()"
 ```
 
-Altere a linha `NOME_DANCA_SHAKIRA = "WakaWaka"`. Para salvar: **Ctrl+O**, **Enter**, **Ctrl+X**.
+Deve dar para ouvir. Volume: `VOLUME_MUSICA` no `config.py`.
 
-> Se você esquecer, o programa procura sozinho um nome com "waka" ou "shakira" e avisa no terminal qual escolheu.
+### 2.4 Controle USB: calibrar e conferir
 
-### 2.2 Calibrar o giro de 180°
-
-Com o robô no chão, rode:
+Conecte o controle no robô:
 
 ```bash
-python3 -c "import YanAPI; YanAPI.yan_api_init('127.0.0.1'); YanAPI.sync_play_motion(name='turn around', direction='left', repeat=6)"
+sudo python3 teste_controle.py calibrar
+sudo python3 teste_controle.py
 ```
 
-- Girou menos de 180°: aumente o `repeat`.
-- Girou mais: diminua.
+Todos os sete comandos precisam aparecer. Detalhes e problemas em [MODOS_DE_TESTE.md](MODOS_DE_TESTE.md).
 
-Repita até acertar e coloque o valor em `REPEAT_GIRO_180` no `config.py`.
+### 2.5 Liberar a caminhada
+
+O controle só faz o robô andar depois que o diagnóstico confirmar que a caminhada não mexe o braço direito.
+
+> ⚠️ **Fios dos sensores DESCONECTADOS.** Robô de pé, no chão, com alguém ao lado.
+
+```bash
+sudo python3 diagnostico.py
+```
+
+Digite `SIM`. Teste o `reset` e a **caminhada** (ENTER); pule o giro e a dança (`p`). **Aqui as travas estão desligadas**, de propósito: olhe o braço direito, além do número. Copie para o `config.py` (`nano config.py`; salvar com Ctrl+O, Enter, Ctrl+X) a linha sugerida, por exemplo:
+
+```python
+MOVIMENTOS_LIBERADOS = ['reset', 'passo']
+```
+
+Se `passo` for reprovado, **pare aqui**. Não libere à mão: leve o resultado ao grupo.
+
+### 2.6 Mover o robô somente pelo controle
+
+```bash
+sudo python3 livre.py controle
+```
+
+Este modo aceita **só o controle**: sem ele, o programa encerra. Não use o botão de dançar ainda (a dança é conferida na Fase 3).
+
+- [ ] ↑ anda para a frente.
+- [ ] ↓ anda de ré.
+- [ ] ← vai para a esquerda e → para a direita (passos laterais).
+- [ ] Um toque faz um comando e o robô para; segurar o direcional não repete.
+- [ ] Botões apertados durante o movimento são ignorados.
+- [ ] **Ctrl+C** no terminal para o robô no meio de uma caminhada.
+- [ ] O botão de sair encerra o programa.
+- [ ] O braço direito não se mexeu.
+
+Se algum item falhar, resolva antes de continuar.
 
 ---
 
-## Etapa 3: Teste completo pelo celular
+## Fase 3: Dança e diagnóstico completo
 
-O primeiro teste do programa inteiro, sem sensores e sem controle. Os sensores são simulados por botões na página.
+> ⚠️ **Fios dos sensores DESCONECTADOS.** Robô de pé, no chão, com alguém ao lado.
 
-### 3.1 Rodar
+### 3.1 Dança com metade da amplitude
 
-**Deixe o controle USB desconectado.** Sem ele, o programa abre a página do celular sozinho.
+No `config.py`:
+
+```python
+AMPLITUDE_DANCA = 0.5
+```
 
 ```bash
-sudo python3 main.py
+sudo python3 coreografia.py
 ```
 
-O terminal mostra algo assim:
+Confira:
 
+- [ ] O braço esquerdo levanta **para a frente** (se for para trás: `SENTIDO_LEVANTAR_BRACO = -1`).
+- [ ] O cotovelo dobra para o lado natural (senão: `SENTIDO_DOBRAR_COTOVELO = -1`).
+- [ ] O braço não bate no corpo.
+- [ ] O braço direito ficou parado, e o desvio impresso no fim é de até 5°.
+
+Depois volte para `AMPLITUDE_DANCA = 1.0` e repita.
+
+### 3.2 Diagnóstico completo
+
+```bash
+sudo python3 diagnostico.py
 ```
-[+] Danca de alerta: 'WakaWaka'
-[!] Nenhum controle USB encontrado. Ele esta conectado?
-[!] Usando o modo web (celular) no lugar do controle.
-[+] Modo web: abra no celular  http://192.168.0.42:8000
-    (o celular precisa estar na mesma rede Wi-Fi do robo)
-```
 
-As duas linhas com `[!]` são esperadas aqui.
+Agora teste **todos** os itens: `reset`, caminhada, giro e dança. ENTER testa, `p` pula, `q` encerra. A linha sugerida no fim só contém o que foi testado nesta rodada, e substitui a anterior no `config.py`.
 
-### 3.2 Abrir a página
+| Resultado | Consequência |
+|---|---|
+| `passo` aprovado | Pode seguir |
+| `passo` reprovado | **A patrulha não roda.** Não libere à mão: leve o resultado ao grupo |
+| `turn around` reprovado | Normal ser assim. Sem giro, esquerda/direita são passos laterais e a volta é de ré |
+| `reset` reprovado | O robô não volta à postura padrão entre os testes |
 
-No navegador do celular, abra o endereço mostrado no terminal. A página tem:
-
-- **Status** no topo: a fase, o passo atual e o trajeto, atualizados a cada segundo.
-- **Setas** (↑ frente, ← esquerda, → direita) e **START**.
-- **Som** e **Movimento**: simulam os sensores.
-- **PARAR PATRULHA**: encerra sem dançar.
-
-### 3.3 Gravar o trajeto
-
-1. Aperte, por exemplo, **↑ ↑ ← ↑**. A cada toque o robô executa o passo e o status mostra o trajeto crescendo.
-2. Espere o robô terminar um passo antes de apertar o próximo. O que for apertado durante o movimento é descartado de propósito.
-3. Aperte **START**.
-
-### 3.4 Observar a patrulha
-
-O robô deve:
-
-1. Refazer o trajeto. Depois de **cada passo**, ele para por cerca de 1,8 s: é a pausa em que escuta os sensores.
-2. No fim, girar 180°.
-3. Fazer o caminho de volta, com a ordem invertida e esquerda e direita trocadas.
-4. Repetir a ida e a volta indefinidamente.
-
-Deixe rodar pelo menos uma ida e uma volta completas.
-
-### 3.5 Testar a reação
-
-Aperte **Som** (ou **Movimento**). No fim do passo em andamento, o robô deve:
-
-1. Piscar o LED do peito em vermelho.
-2. Dançar.
-3. Voltar à posição padrão.
-4. Encerrar o programa. O terminal mostra `Missao concluida` e `GPIO liberado`.
-
-### 3.6 Testar o PARAR
-
-Rode `sudo python3 main.py` de novo, grave um trajeto curto, aperte START e, durante a patrulha, aperte **PARAR PATRULHA**. O robô deve terminar o passo, voltar à posição padrão **sem dançar** e encerrar.
-
-✅ Se tudo isso funcionou, a lógica do programa está certa no robô.
+Se o robô for trocado, repita o diagnóstico.
 
 ---
 
-## Etapa 4: Sensores reais
+## Fase 4: Modo livre
 
-### 4.1 Ligar os sensores
+Ainda com os fios soltos.
 
-**Desligue o robô antes de mexer nos fios.**
+```bash
+sudo python3 livre.py controle
+```
+
+O básico do controle já foi validado em 2.6; aqui o objetivo é **ajustar**. Comandos em [MODOS_DE_TESTE.md](MODOS_DE_TESTE.md). Faça nesta ordem e anote os ajustes:
+
+- [ ] **Frente**: anda sem tropeçar. Quanto ele avança por toque?
+- [ ] **Ré**: idem.
+- [ ] **Esquerda e direita**: vão para o lado certo (se invertidos nos passos laterais, `VELOCIDADE_LATERAL = -3`).
+- [ ] **Ida e volta**: 3 toques para a frente e 3 de ré. Quanto ele se desviou do ponto inicial?
+- [ ] **Dança** completa, e interromper no meio.
+- [ ] **Ctrl+C** durante uma caminhada: o robô para.
+- [ ] **Sair** encerra o programa.
+
+| Se... | Ajuste |
+|---|---|
+| Tropeça ou cai | `VELOCIDADE_FRENTE` e `VELOCIDADE_LATERAL` para 2 |
+| Anda demais ou de menos por toque | `PASSOS_POR_COMANDO` |
+| Ritmo da passada ruim | `PERIODO_PASSO` (1 a 5) |
+
+### 4.1 Calibrar o giro (só se `turn around` foi aprovado)
+
+```bash
+python3 -c "
+import config, robo, seguranca
+robo.iniciar()
+v = seguranca.Vigia(); v.start()
+robo.girar('left', config.REPEAT_GIRO_180)"
+```
+
+Ajuste `REPEAT_GIRO_180` até dar cerca de 180°.
+
+---
+
+## Fase 5: Sensores
+
+### 5.1 Ligar (robô **desligado**)
 
 | Sensor | Pino do sensor | Pino da placa (físico) |
 |---|---|---|
@@ -203,99 +330,81 @@ Rode `sudo python3 main.py` de novo, grave um trajeto curto, aperte START e, dur
 | | GND | GND (pino 9) |
 | | OUT | GPIO 27 (pino 13) |
 
-> ⚠️ **O sensor de som vai no 3.3 V, nunca no 5 V.** Em 5 V a saída DO manda 5 V para o GPIO e pode queimar o pino. O PIR pode ir no 5 V, porque a saída dele já é 3.3 V.
+> ⚠️ **O sensor de som vai no 3.3 V, nunca no 5 V.** Em 5 V a saída DO manda 5 V para o GPIO e pode queimar o pino.
 
-### 4.2 Ajustar os sensores
+Passe os fios com folga pelo braço direito, sem prender nas juntas. Confira a ligação duas vezes antes de ligar o robô. **Depois de ligar, não mexa no braço direito**: o vigia usa a posição em que ele estiver quando o programa começar.
 
-- **KY-037 (som):** com o ambiente em silêncio, gire o parafuso do trimpot azul até o LED "DO" do módulo **apagar**. Depois bata palma: ele deve **piscar**. Se ficar sempre aceso, o sensor dispara o tempo todo.
-- **HC-SR501 (PIR):**
-  - Coloque o jumper na posição **L** (disparo único).
-  - Gire o trimpot de **tempo** todo no mínimo e deixe o de sensibilidade no meio.
-  - Depois de ligado, ele leva **cerca de 1 minuto** para estabilizar. Nesse tempo dispara sozinho, e é normal.
+### 5.2 Ajustar
 
-### 4.3 Conferir os sinais sem o robô andar
+- **Som:** em silêncio, gire o trimpot azul até o LED "DO" do módulo apagar. Uma palma deve fazê-lo piscar.
+- **PIR:** jumper em **L**, trimpot de tempo no mínimo, sensibilidade no meio. Espere **1 minuto** depois de ligar.
 
-Este comando mostra os dois sinais por 10 segundos (`som` e `pir`, 0 ou 1):
+### 5.3 Conferir os sinais
 
 ```bash
 sudo python3 -c "
 import RPi.GPIO as G, time
 G.setmode(G.BCM); G.setup(17, G.IN); G.setup(27, G.IN)
-for _ in range(50):
+for i in range(50):
     print('som', G.input(17), '| pir', G.input(27)); time.sleep(0.2)
 G.cleanup()"
 ```
 
-- Passe a mão na frente do PIR: o `pir` deve virar 1 por alguns segundos.
-- Bata palmas seguidas: o `som` deve piscar 1. O pulso dele é curto, então nem toda palma aparece aqui. No programa principal não tem esse problema.
-- **Se o sinal ficar 1 em repouso e cair para 0 com o estímulo**, o seu sensor é ativo em nível baixo. Coloque `SOM_ATIVO_EM_ALTO = False` (ou `PIR_ATIVO_EM_ALTO = False`) no `config.py`.
-
-### 4.4 Testar com a patrulha
-
-Rode `sudo python3 main.py`, grave um trajeto pelo celular e aperte START.
-
-1. **Teste de falso positivo:** deixe o robô patrulhar umas 2 idas e voltas **sem ninguém por perto e em silêncio**. Ele **não** pode dançar. Se dançar sozinho, veja "Dispara sozinho" na tabela de problemas.
-2. **Teste de som:** durante uma pausa, bata uma palma forte. O robô deve dançar.
-3. **Teste de movimento:** rode de novo e, durante uma pausa, passe na frente do PIR. O robô deve dançar.
-
-> Os sensores só contam **durante as pausas**. O que acontece enquanto o robô anda é descartado, porque o barulho dos próprios servos dispararia o sensor de som. Então espere o robô parar antes de bater palma.
+O repouso deve ser `0` e o estímulo, `1`. O pulso do som é curto e nem toda palma aparece aqui. Se for o contrário (repouso `1`), use `SOM_ATIVO_EM_ALTO = False` ou `PIR_ATIVO_EM_ALTO = False`.
 
 ---
 
-## Etapa 5: Controle 8-bit (versão final)
+## Fase 6: Testes de fato
 
-### 5.1 Conferir os códigos dos botões
+### Como a missão funciona
 
-Conecte o controle USB no robô e rode:
-
-```bash
-sudo evtest
-```
-
-1. Escolha o número do controle na lista (algo como "USB Gamepad").
-2. Aperte cada botão e anote o que aparece. Por exemplo:
-
-```
-type 3 (EV_ABS), code 1 (ABS_Y), value 0      <- seta para cima
-type 3 (EV_ABS), code 0 (ABS_X), value 0      <- seta para a esquerda
-type 3 (EV_ABS), code 0 (ABS_X), value 255    <- seta para a direita
-type 1 (EV_KEY), code 297 (BTN_BASE4), value 1  <- START
-```
-
-3. Saia com **Ctrl+C**.
-
-Compare com o `config.py`:
-
-| Se o seu controle mostrar... | Ajuste no config.py |
-|---|---|
-| START com código diferente de 297 | `BOTAO_START` |
-| Setas como `ABS_HAT0X` / `ABS_HAT0Y` com valores -1 / 1 | `EIXO_HORIZONTAL = 16`, `EIXO_VERTICAL = 17`, `VALOR_EIXO_MIN = -1`, `VALOR_EIXO_MAX = 1` |
-| Seta para cima com valor 255 em vez de 0 | Troque os valores de `VALOR_EIXO_MIN` e `VALOR_EIXO_MAX` |
-
-### 5.2 Rodar
+1. **Gravação:** você guia o robô (frente, esquerda, direita) e aperta START.
+2. **Patrulha:** ele repete o trajeto, ida e volta, parando cerca de 1,8 s depois de cada passo para escutar.
+3. **Reação:** som ou movimento durante a pausa fazem o LED piscar vermelho e o robô dançar.
+4. Ele encerra.
 
 ```bash
 sudo python3 main.py
 ```
 
-O terminal deve mostrar `[+] Controle: USB Gamepad (/dev/input/eventX)`. Grave o trajeto com o direcional, aperte START e repita os testes da etapa 4.
+O que os sensores captam **enquanto o robô anda** é descartado. Espere ele parar antes de bater palma.
 
-> Sem o controle, o botão PARAR do celular não existe. Para interromper, use **Ctrl+C** no terminal.
+### Roteiro de testes
 
----
+T1 a T4 são feitos **pelo celular** (`MODO_ENTRADA = "web"`), porque a página tem botões que simulam os sensores e um **PARAR PATRULHA**. De T5 em diante, volte para `MODO_ENTRADA = "controle"` (T6 e T7 podem usar qualquer um). A ré não existe na gravação.
 
-## Ajustes no config.py
+| # | Teste | Como | Passa se | OK? |
+|---|---|---|---|---|
+| T1 | Gravação | ↑ ↑ ← ↑ e START | Cada toque move e aparece no trajeto | |
+| T2 | Patrulha | Deixar uma ida e volta | Repete o caminho sem cair nem perder o rumo de forma grave | |
+| T3 | Reação simulada | Botão **Som** | Termina o passo, LED vermelho, dança com música, encerra | |
+| T4 | Parada | **PARAR PATRULHA** | Para sem dançar | |
+| T5 | Falso positivo | Sensores ligados, silêncio, ninguém por perto, 2 idas e voltas | **Não** dança | |
+| T6 | Som real | Palma durante uma pausa | Dança | |
+| T7 | Movimento real | Passar na frente do PIR durante uma pausa | Dança | |
+| T8 | Controle | Gravar e iniciar pelo controle | Igual ao T1 e T2 | |
+| T9 | Braço direito | Observar em todos os testes | Nunca se mexeu; o vigia não disparou | |
+| T10 | Repetição | T6 três vezes seguidas | Funciona nas três | |
 
-| Parâmetro | Padrão | Quando mudar |
-|---|---|---|
-| `TEMPO_ESCUTA` | 1.5 s | Mais tempo de pausa escutando a cada passo |
-| `TEMPO_ESTABILIZACAO` | 0.3 s | Aumente se dispara logo depois de cada passo |
-| `VELOCIDADE` | `"normal"` | Use `"slow"` se o robô tropeçar |
-| `REPEAT_PASSO` | 1 | Mais passos por comando |
-| `REPEAT_GIRO_180` | 6 | Calibrado na etapa 2.2 |
-| `NOME_DANCA_SHAKIRA` | `"WakaWaka"` | Conferido na etapa 2.1 |
-| `MODO_ENTRADA` | `"controle"` | `"web"` força o celular mesmo com o controle ligado |
-| `PORTA_WEB` | 8000 | Se a porta estiver ocupada |
+Com o controle não há botão PARAR: use **Ctrl+C**.
+
+### Registrar cada rodada
+
+Anote data, bateria, `config.py` usado, piso, resultado de T1 a T10 e o que o terminal mostrou quando algo falhou. Para guardar a saída:
+
+```bash
+sudo python3 main.py 2>&1 | tee teste_$(date +%d%m_%H%M).log
+```
+
+No modo `teclado`, rode sem o `tee`.
+
+### Encerrar o dia
+
+```bash
+sudo shutdown -h now
+```
+
+Espere desligar antes de tirar a energia. Se você ajustou o `config.py` no robô, copie os valores para o projeto no notebook (rode **no notebook**: `scp pi@IP_DO_ROBO:~/yanshee-patrulha/config.py .`), confira e faça o commit.
 
 ---
 
@@ -303,15 +412,35 @@ O terminal deve mostrar `[+] Controle: USB Gamepad (/dev/input/eventX)`. Grave o
 
 | Sintoma | Causa provável | O que fazer |
 |---|---|---|
-| A página não abre no celular | Celular e robô em redes diferentes, ou a rede isola os aparelhos | Use o hotspot do celular (etapa 1.1) |
-| `Address already in use` | Uma execução anterior ainda está rodando | `sudo pkill -f main.py` e rode de novo |
-| `Nenhum controle USB encontrado` | Controle desconectado ou não reconhecido | Reconecte; `ls /dev/input/by-id/` deve listar algo com "joystick" |
-| `evdev nao instalado` | `instalar.sh` não rodou ou falhou | Rode `./instalar.sh` com internet; ou siga pelo celular |
-| `Permission denied` em GPIO ou `/dev/input` | Rodou sem `sudo` | `sudo python3 main.py` |
-| Dispara sozinho durante a patrulha | Sensor de som sensível demais, ou o PIR ainda estabilizando | Recalibre o trimpot (4.2), aumente `TEMPO_ESTABILIZACAO`, espere 1 min após ligar o PIR |
-| Nunca dispara com o sensor real | Fio no pino errado ou nível lógico invertido | Teste da etapa 4.3; ajuste `SOM_ATIVO_EM_ALTO` / `PIR_ATIVO_EM_ALTO` |
-| O PIR demora para disparar de novo | Tempo de retenção do HC-SR501 | Trimpot de tempo no mínimo e jumper em L |
-| `Danca 'WakaWaka' nao encontrada` | Nome diferente no robô | Etapa 2.1 |
-| Uma seta faz o passo errado | Códigos do controle diferentes | Etapa 5.1 |
-| O robô tropeça ou cai | Chão irregular ou velocidade alta | Chão liso e firme; `VELOCIDADE = "slow"` |
-| Erro `UnicodeEncodeError` | Texto com acento num `print` que você editou | Tire os acentos dos textos impressos (limitação do Python 3.5 do robô) |
+| `A caminhada ('passo') nao esta em MOVIMENTOS_LIBERADOS` | Diagnóstico não feito ou linha não copiada | Fase 3.2 |
+| `Nao consegui ler os angulos do braco direito` | Serviço do robô não respondeu | Reinicie o robô; refaça 2.1 e 2.2 |
+| `PARADA DE EMERGENCIA` | O braço direito se mexeu mais que o limite | Desligue, confira os fios, descubra o movimento. Não aumente o limite para contornar |
+| Robô ficou agachado depois de um Ctrl+C | Saiu sem encerrar o modo de caminhada | `python3 -c "import robo; robo.iniciar(); robo.sair_da_caminhada()"` (alguém segurando) |
+| A página não abre no celular | Redes diferentes ou rede isolada | Hotspot do celular |
+| `Address already in use` | Execução anterior ainda aberta | `sudo pkill -f main.py; sudo pkill -f livre.py` |
+| `Nenhum controle USB encontrado` | Não conectado ou modo sem driver | [MODOS_DE_TESTE.md](MODOS_DE_TESTE.md), item 1.3 |
+| Botão faz a coisa errada | Mapeamento de outro controle ou modo | `sudo python3 teste_controle.py calibrar` |
+| `Permission denied` em GPIO ou `/dev/input` | Faltou `sudo` | Use `sudo` |
+| Dispara sozinho | Som sensível demais ou PIR estabilizando | Recalibre; aumente `TEMPO_ESTABILIZACAO` |
+| Nunca dispara | Fio errado ou lógica invertida | Fase 5.3 |
+| Dança sem som | Nenhuma música no robô | Fase 0.2 e 2.3 |
+| `UnicodeEncodeError` | Acento em um `print` | Tire os acentos dos textos impressos (Python 3.5) |
+| `SyntaxError` depois de editar | Recurso novo do Python (ex.: f-string) | O robô é 3.5: use `"{}".format()` |
+
+---
+
+## Parâmetros do `config.py`
+
+| Parâmetro | Padrão | Para que serve |
+|---|---|---|
+| `MODO_ENTRADA` | `"controle"` | `"web"`, `"teclado"` ou `"fixo"` |
+| `MOVIMENTOS_LIBERADOS` | `[]` | Preenchido pelo diagnóstico |
+| `VELOCIDADE_FRENTE` / `VELOCIDADE_LATERAL` | 3 | 1 a 5 |
+| `PASSOS_POR_COMANDO` | 4 | Passos por toque |
+| `PERIODO_PASSO` | 1 | Ritmo da caminhada |
+| `REPEAT_GIRO_180` | 6 | Giro de meia-volta |
+| `TEMPO_ESCUTA` | 1.5 s | Pausa escutando |
+| `TEMPO_ESTABILIZACAO` | 0.3 s | Espera antes de escutar |
+| `DURACAO_DANCA` / `AMPLITUDE_DANCA` | 20 s / 1.0 | Dança |
+| `VOLUME_MUSICA` | 80 | 0 a 100 |
+| `PORTA_WEB` | 8000 | Página do celular |
