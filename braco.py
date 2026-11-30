@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Descobre se o robo aceita desligar o braco direito e onde esta o arquivo
-do movimento de giro. Nao executa nenhum movimento.
+do movimento de giro. Nao executa nenhum movimento. O desligamento e TEMPORARIO: no fim, mesmo com
+erro ou Ctrl+C, o braco e religado.
 
     sudo python3 braco.py
 
@@ -22,6 +23,15 @@ def mostrar_modos(titulo):
                                    resposta.get("msg", "")))
     for nome in BRACO:
         print("   {:<18} {}".format(nome, dados.get(nome, "sem resposta")))
+
+
+def religar():
+    try:
+        input("SEGURE o braco direito abaixado e tecle ENTER para religar.")
+    finally:
+        resposta = YanAPI.set_servos_mode("work", BRACO)
+        print("Religado: code {} {}".format(resposta.get("code"),
+                                            resposta.get("msg", "")))
 
 
 def procurar_giro():
@@ -53,6 +63,8 @@ def main():
         mostrar_modos("4) DEPOIS")
     except Exception as erro:
         print("ERRO ao desligar: {!r}".format(erro))
+    finally:
+        religar()
 
     print("5) ARQUIVOS DE GIRO (pode demorar um pouco):")
     for caminho in procurar_giro() or ["nenhum encontrado"]:

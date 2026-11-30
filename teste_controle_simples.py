@@ -10,15 +10,19 @@ SEGURE o direcional para andar e solte para parar. Ctrl+C encerra.
 DESCONECTE os fios dos sensores: este teste nao passa pelo diagnostico do
 braco direito. O teste para se o braco direito sair do lugar.
 
-Modo "girar": o braco direito e DESLIGADO (servos sem energia) antes de
-comecar. Se ele nao desligar, nao ha giro. Se o giro religar ou mexer o
-braco, o movimento e interrompido e o programa encerra. Ainda e um teste:
-nao esta confirmado que o giro respeita o braco desligado.
+Modo "girar": usa uma COPIA do giro do proprio robo (TurnLeft/TurnRight) em
+que os tres servos do braco direito sao marcados como "nao mexer" (0xFF no
+arquivo .hts). O original nao e alterado, e a copia e apagada do robo ao
+encerrar: nada fica desativado depois do teste. O braco continua vigiado e o
+movimento e interrompido se ele sair do lugar. Ainda precisa ser confirmado
+no robo.
 
 Python 3.5. Textos sem acento de proposito.
 """
 
+import os
 import sys
+import tempfile
 import time
 
 try:
@@ -43,7 +47,11 @@ MARCHA = {
     "esquerda": (0, VELOCIDADE_LATERAL),
     "direita": (0, -VELOCIDADE_LATERAL),
 }
-GIRO = {"girar_esquerda": "left", "girar_direita": "right"}
+# comando -> (movimento original do robo, nome da copia sem o braco direito)
+GIRO = {"girar_esquerda": ("TurnLeft", "TurnLeft_semBD"),
+        "girar_direita": ("TurnRight", "TurnRight_semBD")}
+PASTAS_HTS = ["/mnt/1xrobot/res/hts", "/home/pi/Documents/motions"]
+REGISTRO = 33            # bytes por registro do arquivo .hts
 
 # Direcional enviado como botoes (BTN_DPAD_*), usado por alguns controles.
 BOTOES_DPAD = {544: "frente", 545: "tras", 546: "esquerda", 547: "direita"}
@@ -131,51 +139,92 @@ def sair_da_marcha():
     esperar(lambda: estado_marcha() in (7, 8), 8)
 
 
-def braco_desligado():
-    """True so se os tres servos do braco direito estao sem energia."""
-    dados = YanAPI.get_servos_mode(BRACO_DIREITO).get("data", {})
-    return all(dados.get(nome) == "program" for nome in BRACO_DIREITO)
+def sem_braco_direito(dados):
+    """Copia de um .hts com os servos 1, 2 e 3 (braco direito) em 0xFF.
+
+    Formato: cabecalho de 33 bytes, um registro de 33 bytes por quadro e um
+    final de 33 bytes. No quadro: FB BF ... angulos dos servos 1 a 17 nos
+    bytes 8 a 24, soma dos bytes 2 a 30 no byte 31 e ED no byte 32.
+    """
+    if len(dados) < 3 * REGISTRO or len(dados) % REGISTRO:
+        raise ValueError("tamanho inesperado")
+    novo = bytearray(dados)
+    for inicio in range(REGISTRO, len(novo) - REGISTRO, REGISTRO):
+        quadro = novo[inicio:inicio + REGISTRO]
+        if (quadro[0], quadro[1], quadro[32]) != (0xFB, 0xBF, 0xED) \
+                or sum(quadro[2:31]) & 0xFF != quadro[31]:
+            raise ValueError("quadro em formato desconhecido")
+        quadro[8:11] = b"\xff\xff\xff"
+        quadro[31] = sum(quadro[2:31]) & 0xFF
+        novo[inicio:inicio + REGISTRO] = quadro
+    return bytes(novo)
 
 
-def desligar_braco():
-    YanAPI.set_servos_mode("program", BRACO_DIREITO)
-    time.sleep(1)
-    return braco_desligado()
-
-
-def problema_no_braco(inicial):
-    """Devolve o que ha de errado com o braco desligado, ou None."""
-    if not braco_desligado():
-        return "o braco direito foi religado"
-    desvio = max(abs(a - b) for a, b in zip(angulos_braco(), inicial))
-    if desvio > LIMITE_GRAUS:
-        return "o braco direito mexeu {} graus".format(desvio)
+def achar_hts(nome):
+    for pasta in PASTAS_HTS:
+        caminho = os.path.join(pasta, nome + ".hts")
+        if os.path.exists(caminho):
+            return caminho
     return None
 
 
-def girar(comando, inicial):
-    """Gira vigiando o braco o tempo todo. Devolve False se algo deu errado."""
-    problema = problema_no_braco(inicial)
-    if problema is None:
-        resposta = YanAPI.start_play_motion(
-            name="turn around", direction=GIRO[comando], speed="slow",
-            repeat=1)
+def preparar_giros():
+    """Cria e envia as copias dos giros. Devolve True se as duas deram certo."""
+    for original, copia in GIRO.values():
+        caminho = achar_hts(original)
+        if caminho is None:
+            print("Nao achei {}.hts em {}".format(original, PASTAS_HTS))
+            return False
+        try:
+            with open(caminho, "rb") as arquivo:
+                dados = sem_braco_direito(arquivo.read())
+        except (IOError, ValueError) as erro:
+            print("Nao consegui copiar {}: {}".format(caminho, erro))
+            return False
+        novo = os.path.join(tempfile.mkdtemp(), copia + ".hts")
+        with open(novo, "wb") as arquivo:
+            arquivo.write(dados)
+        YanAPI.delete_motion(copia)     # versao de uma execucao anterior
+        resposta = YanAPI.upload_motion(novo)
         if resposta.get("code") != 0:
-            print("  o robo recusou: {}".format(resposta))
-            return True
-        inicio = time.time()
-        while time.time() - inicio < 10:
-            problema = problema_no_braco(inicial)
-            if problema:
-                break
-            estado = YanAPI.get_current_motion_play_state().get("data", {})
-            if time.time() - inicio > 1 and estado.get("status") != "run":
-                break
-            time.sleep(0.05)
-    if problema:
-        YanAPI.stop_play_motion()
-        print("PARANDO: {}.".format(problema))
-        return False
+            print("O robo recusou o envio: {}".format(resposta))
+            return False
+        print("Giro sem o braco direito pronto: {}".format(copia))
+    return True
+
+
+def remover_giros():
+    """Apaga as copias: a exclusao do braco vale so durante este teste."""
+    for _, copia in GIRO.values():
+        try:
+            YanAPI.delete_motion(copia)
+        except Exception as erro:
+            print("Nao consegui apagar {}: {}".format(copia, erro))
+
+
+def braco_mexeu(inicial):
+    desvio = max(abs(a - b) for a, b in zip(angulos_braco(), inicial))
+    return desvio if desvio > LIMITE_GRAUS else 0
+
+
+def girar(comando, inicial):
+    """Gira vigiando o braco o tempo todo. Devolve False se ele se mexeu."""
+    resposta = YanAPI.start_play_motion(name=GIRO[comando][1], speed="normal",
+                                        repeat=1)
+    if resposta.get("code") != 0:
+        print("  o robo recusou: {}".format(resposta))
+        return True
+    inicio = time.time()
+    while time.time() - inicio < 10:
+        desvio = braco_mexeu(inicial)
+        if desvio:
+            YanAPI.stop_play_motion()
+            print("PARANDO: o braco direito mexeu {} graus.".format(desvio))
+            return False
+        estado = YanAPI.get_current_motion_play_state().get("data", {})
+        if time.time() - inicio > 1 and estado.get("status") != "run":
+            break
+        time.sleep(0.05)
     return True
 
 
@@ -241,18 +290,16 @@ def main():
 
     print("O robo vai ANDAR. Deixe-o de pe, no chao, com espaco em volta.")
     if modo_giro:
-        print("O braco direito sera DESLIGADO e fica mole. Deixe-o abaixado,")
-        print("em repouso, e segure-o enquanto ele desliga.")
+        print("Modo GIRAR (em teste): segure o robo, o giro pode desequilibrar.")
     if input("Fios dos sensores DESCONECTADOS? Digite SIM: ").strip().upper() != "SIM":
         return
 
     YanAPI.yan_api_init("127.0.0.1")
     YanAPI.set_robot_fall_management_state(False)  # levantar sozinho usa os bracos
-    if modo_giro:
-        if not desligar_braco():
-            print("Nao consegui desligar o braco direito. Giro cancelado.")
-            return
-        print("Braco direito desligado.")
+    if modo_giro and not preparar_giros():
+        remover_giros()
+        print("Giro cancelado.")
+        return
     inicial = angulos_braco()
     print("Pronto. SEGURE o direcional para andar. Ctrl+C encerra.")
 
@@ -263,10 +310,11 @@ def main():
     finally:
         # tambem vale se o controle desconectar (erro de leitura)
         if modo_giro:
-            # o braco NAO e religado: religar poderia faze-lo se mexer
             YanAPI.stop_play_motion()
         parar_marcha()
         YanAPI.exit_motion_gait()
+        if modo_giro:
+            remover_giros()
 
 
 if __name__ == "__main__":

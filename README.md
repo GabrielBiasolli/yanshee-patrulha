@@ -11,7 +11,7 @@ Patrulha autônoma para o robô humanoide **UBTECH Yanshee** (Raspberry Pi 3B, P
 
 ## Teste rápido do controle
 
-Um arquivo só, sem instalação do projeto nem calibração: **segure** o direcional para o robô andar e solte para parar. Esquerda e direita são passos laterais. Com `girar` no fim do comando, o braço direito é desligado e o analógico direito gira (ainda em teste). **Desconecte antes os fios dos sensores.**
+Um arquivo só, sem instalação do projeto nem calibração: **segure** o direcional para o robô andar e solte para parar. Esquerda e direita são passos laterais. Com `girar` no fim do comando, o analógico direito gira usando uma cópia do giro do robô sem os comandos do braço direito (ainda em teste). **Desconecte antes os fios dos sensores.**
 
 ```bash
 git clone https://github.com/GabrielBiasolli/yanshee-patrulha.git
