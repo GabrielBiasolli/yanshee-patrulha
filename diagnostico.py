@@ -14,6 +14,7 @@ import time
 
 import config
 import coreografia
+import giro
 import robo
 import seguranca
 
@@ -30,6 +31,7 @@ def teste_passo():
 
 
 def teste_giro():
+    giro.preparar()
     robo.girar("left", 1, checar=False)
     robo.girar("right", 1, checar=False)
 
@@ -42,7 +44,7 @@ def teste_danca():
 TESTES = [
     ("reset", "reset (posicao padrao)", teste_reset),
     ("passo", "caminhada por passos, frente/lado/re, sem balancar os bracos", teste_passo),
-    ("turn around", "giro para a esquerda e para a direita", teste_giro),
+    ("giro", "giro sem o braco direito, para os dois lados", teste_giro),
     (None, "danca propria com musica (8 s)", teste_danca),
 ]
 
@@ -102,6 +104,7 @@ def main():
         seguranca.parada_de_emergencia()
     finally:
         vigia.parar()
+        giro.remover()
 
     mostrar_resultado(resultados)
 

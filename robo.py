@@ -8,6 +8,7 @@ import time
 import YanAPI
 
 import config
+import giro
 from seguranca import BracoDireitoBloqueado
 
 # Faixa de angulo permitida por servo (documentacao oficial da YanAPI).
@@ -35,7 +36,7 @@ def liberado(nome):
 
 
 def giro_liberado():
-    return liberado("turn around")
+    return liberado("giro")
 
 
 def _exigir_liberado(nome):
@@ -44,22 +45,57 @@ def _exigir_liberado(nome):
             "'{}' nao esta em MOVIMENTOS_LIBERADOS (rode diagnostico.py)".format(nome))
 
 
+# --- Esperas com limite de tempo ----------------------------------------------------
+# As funcoes sync_* da YanAPI esperam sem limite e travaram no robo.
+
+def _esperar(condicao, limite):
+    fim = time.time() + limite
+    while time.time() < fim:
+        if condicao():
+            return
+        time.sleep(0.2)
+    print("[!] Sem confirmacao do robo em {} s; seguindo.".format(int(limite)))
+
+
+def _estado_marcha():
+    return YanAPI.get_motion_gait_state().get("data", {}).get("status")
+
+
 # --- Movimentos pre-gravados ---------------------------------------------------
 
-def tocar_movimento(nome, direcao="", repeat=1, checar=True):
+def tocar_movimento(nome, direcao="", repeat=1, checar=True, liberacao=None):
     """Executa um movimento pre-gravado e so retorna quando ele termina."""
     if checar:
-        _exigir_liberado(nome)
-    resultado = YanAPI.sync_play_motion(name=nome, direction=direcao,
+        _exigir_liberado(liberacao or nome)
+    resposta = YanAPI.start_play_motion(name=nome, direction=direcao,
                                         speed="normal", repeat=repeat)
-    if resultado is False or (isinstance(resultado, dict)
-                              and resultado.get("code", 0) != 0):
-        print("[!] Movimento '{}' retornou: {}".format(nome, resultado))
-    return resultado
+    if resposta.get("code", 0) != 0:
+        print("[!] Movimento '{}' retornou: {}".format(nome, resposta))
+        return
+    time.sleep(1)   # tempo para comecar
+    _esperar(lambda: YanAPI.get_current_motion_play_state()
+             .get("data", {}).get("status") != "run", 10 * repeat)
 
 
-def girar(direcao, repeat=1, checar=True):
-    tocar_movimento("turn around", direcao, repeat, checar)
+def girar(lado, repeat=1, checar=True):
+    """Gira ("left" ou "right") com a copia sem o braco direito (giro.py)."""
+    if checar:
+        _exigir_liberado("giro")
+    tocar_movimento(giro.nome_da_copia(lado), repeat=repeat, checar=False)
+
+
+def preparar_giro():
+    """Envia as copias do giro, se ele estiver liberado. Se nao der, tira o
+    giro dos liberados: o robo passa a usar so passos."""
+    if not giro_liberado():
+        return
+    try:
+        giro.preparar()
+        print("[+] Giro sem o braco direito pronto.")
+    except giro.GiroIndisponivel as erro:
+        print("[!] Giro desativado: {}".format(erro))
+        config.MOVIMENTOS_LIBERADOS = [m for m in config.MOVIMENTOS_LIBERADOS
+                                       if m != "giro"]
 
 
 def postura_padrao():
@@ -72,56 +108,68 @@ def postura_padrao():
 
 # --- Caminhada por passos (sem balancar os bracos) ----------------------------------
 
-def andar(velocidade_frente, velocidade_lateral, passos=None, checar=True):
-    """Caminha com o modo de passos da YanAPI, sempre com wave=False
-    (bracos parados), e sai do modo de caminhada no fim."""
+def comecar_marcha(velocidade_frente, velocidade_lateral, passos, checar=True):
+    """Comeca a andar (sempre com wave=False) e retorna na hora.
+    Devolve False se o robo recusar."""
     if checar:
         _exigir_liberado("passo")
+    resposta = YanAPI.control_motion_gait(
+        speed_v=velocidade_frente, speed_h=velocidade_lateral, steps=passos,
+        period=config.PERIODO_PASSO, wave=False)
+    if resposta.get("code", 0) != 0:
+        print("[!] O robo recusou a caminhada: {}".format(resposta))
+        return False
+    return True
+
+
+def parar_marcha():
+    YanAPI.control_motion_gait(period=0)
+
+
+def marcha_terminou():
+    return _estado_marcha() in (3, 5, 8)
+
+
+def andar(velocidade_frente, velocidade_lateral, passos=None, checar=True):
+    """Da alguns passos e sai do modo de caminhada."""
     if passos is None:
         passos = config.PASSOS_POR_COMANDO
-    YanAPI.sync_do_motion_gait(speed_v=velocidade_frente,
-                               speed_h=velocidade_lateral,
-                               steps=passos, period=config.PERIODO_PASSO,
-                               wave=False)
+    if not comecar_marcha(velocidade_frente, velocidade_lateral, passos, checar):
+        return
+    time.sleep(1)   # tempo para comecar
+    _esperar(lambda: _estado_marcha() in (3, 4, 5, 7, 8), max(8, 2 * passos))
     sair_da_caminhada()
 
 
 def sair_da_caminhada(limite=10.0):
     try:
         YanAPI.exit_motion_gait()
+        # 7 = saiu do modo de caminhada, 8 = ocioso
+        _esperar(lambda: _estado_marcha() in (7, 8), limite)
     except Exception as erro:
         print("[!] Falha ao sair da caminhada: {}".format(erro))
-        return
-    fim = time.time() + limite
-    while time.time() < fim:   # 7 = saiu do modo de caminhada, 8 = ocioso
-        try:
-            estado = YanAPI.get_motion_gait_state()
-            if estado.get("data", {}).get("status") in (7, 8):
-                return
-        except Exception:
-            return
-        time.sleep(0.2)
 
 
 # --- Acoes do trajeto ----------------------------------------------------------------
 
-def executar_passo(acao):
-    """Executa "frente", "tras", "esquerda", "direita" ou "giro_180".
+def velocidades(acao):
+    """(velocidade para frente, velocidade lateral) de uma acao de caminhada."""
+    return {"frente": (config.VELOCIDADE_FRENTE, 0),
+            "tras": (-config.VELOCIDADE_FRENTE, 0),
+            "esquerda": (0, config.VELOCIDADE_LATERAL),
+            "direita": (0, -config.VELOCIDADE_LATERAL)}[acao]
 
-    Com o giro liberado, esquerda/direita giram o robo. Sem ele, viram
-    passos laterais.
-    """
+
+def executar_passo(acao):
+    """Executa "frente", "tras", "esquerda", "direita" (passos laterais),
+    "girar_esquerda", "girar_direita" ou "giro_180"."""
     print("[>] {}".format(acao))
-    if acao == "frente":
-        andar(config.VELOCIDADE_FRENTE, 0)
-    elif acao == "tras":
-        andar(-config.VELOCIDADE_FRENTE, 0)
-    elif acao in ("esquerda", "direita"):
-        if giro_liberado():
-            girar("left" if acao == "esquerda" else "right")
-        else:
-            sinal = 1 if acao == "esquerda" else -1
-            andar(0, sinal * config.VELOCIDADE_LATERAL)
+    if acao in ("frente", "tras", "esquerda", "direita"):
+        andar(*velocidades(acao))
+    elif acao == "girar_esquerda":
+        girar("left")
+    elif acao == "girar_direita":
+        girar("right")
     elif acao == "giro_180":
         girar("left", config.REPEAT_GIRO_180)
     else:

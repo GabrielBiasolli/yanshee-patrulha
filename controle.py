@@ -20,7 +20,11 @@ from evdev import InputDevice, ecodes, list_devices
 
 import config
 
-COMANDOS = ("frente", "tras", "esquerda", "direita", "start", "danca", "sair")
+COMANDOS = ("frente", "tras", "esquerda", "direita", "girar_esquerda",
+            "girar_direita", "start", "danca", "sair")
+
+# Botoes do modo XInput (driver xpad), o do 8BitDo validado no robo.
+_BOTOES_XPAD = {315: "start", 304: "danca", 314: "sair"}
 
 ARQUIVO_MAPA = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                             "controle_mapa.json")
@@ -34,6 +38,7 @@ _ZONA_MORTA = 0.6   # fracao do curso do eixo para contar como "empurrado"
 _mapa = {}      # (tipo, codigo, sentido) -> comando
 _faixas = {}    # codigo do eixo -> (minimo, maximo)
 _posicao = {}   # codigo do eixo -> sentido atual (-1, 0, 1)
+_segurados = []  # acionamentos mantidos agora, do mais antigo ao mais novo
 
 
 class ControleNaoEncontrado(Exception):
@@ -66,6 +71,10 @@ def mapa_padrao():
         mapa[(ecodes.EV_ABS, vertical, 1)] = "tras"
         mapa[(ecodes.EV_ABS, horizontal, -1)] = "esquerda"
         mapa[(ecodes.EV_ABS, horizontal, 1)] = "direita"
+    mapa[(ecodes.EV_ABS, config.EIXO_GIRO, -1)] = "girar_esquerda"
+    mapa[(ecodes.EV_ABS, config.EIXO_GIRO, 1)] = "girar_direita"
+    for codigo, comando in _BOTOES_XPAD.items():
+        mapa[(ecodes.EV_KEY, codigo, 1)] = comando
     mapa[(ecodes.EV_KEY, config.BOTAO_START, 1)] = "start"
     mapa[(ecodes.EV_KEY, config.BOTAO_DANCA, 1)] = "danca"
     mapa[(ecodes.EV_KEY, config.BOTAO_SAIR, 1)] = "sair"
@@ -85,6 +94,11 @@ def carregar_mapa():
     except (IOError, ValueError, KeyError, TypeError) as erro:
         print("[!] controle_mapa.json invalido ({}). Usando o padrao.".format(erro))
         return mapa_padrao(), "padrao do config.py"
+    # comandos que a calibracao nao tem (arquivo antigo) vem do padrao
+    calibrados = set(mapa.values())
+    for chave, comando in mapa_padrao().items():
+        if comando not in calibrados:
+            mapa.setdefault(chave, comando)
     return mapa, "calibrado (controle_mapa.json)"
 
 
@@ -115,21 +129,33 @@ def preparar(dispositivo):
     """Le a faixa e a posicao de repouso de cada eixo do controle."""
     _faixas.clear()
     _posicao.clear()
+    del _segurados[:]
     for codigo, info in dispositivo.capabilities().get(ecodes.EV_ABS, []):
         _faixas[codigo] = (info.min, info.max)
         _posicao[codigo] = _sentido_do_eixo(info.value, info.min, info.max)
+
+
+def _segurar(chave, apertado):
+    if not apertado:
+        if chave in _segurados:
+            _segurados.remove(chave)
+    elif chave not in _segurados:
+        _segurados.append(chave)
 
 
 def detectar_acionamento(evento):
     """Devolve (tipo, codigo, sentido) quando um botao e apertado ou um eixo
     SAI do repouso para um lado. Ignora o soltar e a repeticao."""
     if evento.type == ecodes.EV_KEY:
+        _segurar((evento.type, evento.code, 1), evento.value != 0)
         if evento.value == 1:
             return (evento.type, evento.code, 1)
     elif evento.type == ecodes.EV_ABS and evento.code in _faixas:
         sentido = _sentido_do_eixo(evento.value, *_faixas[evento.code])
         if sentido != _posicao.get(evento.code, 0):
             _posicao[evento.code] = sentido
+            for lado in (-1, 1):
+                _segurar((evento.type, evento.code, lado), lado == sentido)
             if sentido:
                 return (evento.type, evento.code, sentido)
     return None
@@ -195,6 +221,19 @@ def ler_pendente(dispositivo):
             return comando
         evento = dispositivo.read_one()
     return None
+
+
+def ler_estado(dispositivo):
+    """Sem bloquear: devolve (comandos segurados agora, comandos recem
+    apertados)."""
+    novos = []
+    evento = dispositivo.read_one()
+    while evento is not None:
+        comando = traduzir_evento(evento)
+        if comando:
+            novos.append(comando)
+        evento = dispositivo.read_one()
+    return [_mapa[c] for c in _segurados if c in _mapa], novos
 
 
 def esperar_comando(dispositivo):

@@ -22,6 +22,8 @@ PEDIDOS = (
     ("tras", "direcional para BAIXO"),
     ("esquerda", "direcional para a ESQUERDA"),
     ("direita", "direcional para a DIREITA"),
+    ("girar_esquerda", "analogico DIREITO para a ESQUERDA"),
+    ("girar_direita", "analogico DIREITO para a DIREITA"),
     ("start", "botao START (inicia a patrulha)"),
     ("danca", "botao que vai fazer DANCAR (ex.: A)"),
     ("sair", "botao que vai SAIR (ex.: SELECT)"),

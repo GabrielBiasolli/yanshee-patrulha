@@ -44,6 +44,7 @@ EIXO_VERTICAL = 1       # ABS_Y   (cima / baixo)
 BOTAO_START = 297       # inicia a patrulha
 BOTAO_DANCA = 289       # modo livre: dancar
 BOTAO_SAIR = 296        # modo livre: sair
+EIXO_GIRO = 3           # analogico direito, horizontal (8BitDo no xpad)
 
 # --- Tempos ------------------------------------------------------------------
 TEMPO_ESCUTA = 1.5          # s parado ouvindo os sensores a cada passo
@@ -63,22 +64,25 @@ INTERVALO_LEITURA = 0.02    # s entre leituras dos sensores durante a escuta
 BRACO_DIREITO = ("RightShoulderRoll", "RightShoulderFlex", "RightElbowFlex")
 
 # Valores possiveis: "passo" (caminhada por passos, sem balancar os bracos),
-# "turn around" (giro) e "reset" (posicao padrao).
+# "giro" (copia do giro sem o braco direito) e "reset" (posicao padrao).
 MOVIMENTOS_LIBERADOS = []
 
 LIMITE_DESVIO_GRAUS = 5     # tolerancia para o ruido de leitura do servo
 INTERVALO_VIGIA = 0.1       # s entre leituras do braco direito
 
 # --- Caminhada (YanAPI.sync_do_motion_gait, sempre com wave=False) ---------------
-VELOCIDADE_FRENTE = 3       # 1 a 5
-VELOCIDADE_LATERAL = 3      # 1 a 5; se o passo lateral sair invertido, use -3
-PASSOS_POR_COMANDO = 4      # passos a cada comando do controle
+VELOCIDADE_FRENTE = 4       # 1 a 5; se tropecar, use 3
+VELOCIDADE_LATERAL = 5      # 1 a 5; se o passo lateral sair invertido, use -3
+PASSOS_POR_COMANDO = 4      # passos por toque (patrulha e gravacao)
+PASSOS_MAXIMOS = 20         # modo livre, segurando: limite por vez
+DESCANSO_MARCHA = 3.0       # s parado ate sair do modo de caminhada
 PERIODO_PASSO = 1           # 1 a 5 (ritmo da caminhada)
 
-# Giro: so e usado se "turn around" estiver em MOVIMENTOS_LIBERADOS.
-# Sem ele, esquerda/direita viram passos LATERAIS e a volta da patrulha e
-# feita de re (o robo nao consegue girar sem um movimento pre-gravado).
-REPEAT_GIRO_180 = 6         # repeticoes de "turn around" para ~180 graus
+# Giro: so e usado se "giro" estiver em MOVIMENTOS_LIBERADOS (analogico
+# direito, ou botoes de girar). Sem ele, a volta da patrulha e feita de re.
+REPEAT_GIRO_180 = 6         # repeticoes do giro para ~180 graus: CALIBRE
+PASTAS_HTS = ["/opt/yanshee/lib/move/hts", "/mnt/1xrobot/res/hts",
+              "/home/pi/Documents/motions"]
 
 # --- Danca de alerta (coreografia propria: so braco ESQUERDO e cabeca) -------
 DURACAO_DANCA = 20          # s

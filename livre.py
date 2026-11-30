@@ -13,16 +13,20 @@ funciona mesmo sem isso, porque so usa o braco esquerdo e a cabeca.
 """
 
 import sys
+import time
 
 import config
 import coreografia
 import estado
+import giro
 import main as missao
 import robo
 import seguranca
 import web
 
-MOVIMENTOS = ("frente", "tras", "esquerda", "direita")
+ANDAR = ("frente", "tras", "esquerda", "direita")
+GIRAR = ("girar_esquerda", "girar_direita")
+MOVIMENTOS = ANDAR + GIRAR
 MODOS = ("controle", "web", "teclado")
 
 
@@ -62,6 +66,67 @@ def conduzir(entrada, dispositivo, musica):
             estado.atualizar(mensagem="Pronto")
         elif comando in MOVIMENTOS:
             mover(comando)
+
+
+def conduzir_segurando(controle, dispositivo, musica):
+    """Controle USB: segurar anda, soltar para. Analogico direito gira."""
+    andando = None      # comando da caminhada em andamento
+    na_marcha = False   # o robo esta no modo de caminhada
+    avisado = None
+    parado_desde = inicio = 0
+    while True:
+        segurados, novos = controle.ler_estado(dispositivo)
+        comando = next((c for c in segurados if c in GIRAR), None)
+        if comando is None:
+            comando = next((c for c in segurados if c in ANDAR), None)
+
+        # nao liberado: avisa uma vez e ignora
+        if comando is not None:
+            liberado = (robo.giro_liberado() if comando in GIRAR
+                        else robo.liberado("passo"))
+            if not liberado:
+                if comando != avisado:
+                    print("[!] '{}' nao liberado (rode diagnostico.py)".format(comando))
+                avisado, comando = comando, None
+
+        if "sair" in novos or "danca" in novos:
+            if andando:
+                robo.parar_marcha()
+            if na_marcha:
+                robo.sair_da_caminhada()
+            andando, na_marcha = None, False
+            if "sair" in novos:
+                return
+            dancar(controle, dispositivo, musica)
+            continue
+
+        if comando in GIRAR:
+            if na_marcha:
+                robo.parar_marcha()
+                robo.sair_da_caminhada()
+                andando, na_marcha = None, False
+            robo.executar_passo(comando)
+        elif comando != andando:
+            if andando:
+                robo.parar_marcha()
+                time.sleep(0.5)
+                parado_desde = time.time()
+            if comando:
+                print("[>] {}".format(comando))
+                frente, lado = robo.velocidades(comando)
+                robo.comecar_marcha(frente, lado, config.PASSOS_MAXIMOS)
+                na_marcha = True
+                inicio = time.time()
+            andando = comando
+        elif andando and time.time() - inicio > 1.5 and robo.marcha_terminou():
+            frente, lado = robo.velocidades(andando)
+            robo.comecar_marcha(frente, lado, config.PASSOS_MAXIMOS)
+            inicio = time.time()
+        elif (na_marcha and not andando
+              and time.time() - parado_desde > config.DESCANSO_MARCHA):
+            robo.sair_da_caminhada()
+            na_marcha = False
+        time.sleep(0.05)
 
 
 def escolher_modo(argumentos):
@@ -108,21 +173,26 @@ def main():
             print("    Para andar, rode antes: sudo python3 diagnostico.py")
 
         musica = robo.preparar_musica()
+        robo.preparar_giro()
         if somente_controle:
             entrada, dispositivo = abrir_somente_controle()
         else:
             entrada, dispositivo = missao.abrir_entrada(missao.escolher_entrada())
 
         print("\n=== MODO LIVRE ===")
-        print("frente | tras | esquerda | direita | danca | sair")
+        print("frente | tras | esquerda | direita (de lado) | danca | sair")
         if robo.giro_liberado():
-            print("esquerda/direita GIRAM o robo\n")
+            print("Girar: analogico direito, botoes na pagina ou z / c\n")
         else:
-            print("esquerda/direita dao passos LATERAIS\n")
+            print("Giro nao liberado.\n")
 
         robo.postura_padrao()
         robo.led_normal()
-        conduzir(entrada, dispositivo, musica)
+        if hasattr(entrada, "ler_estado"):
+            print("SEGURE o direcional para andar e solte para parar.")
+            conduzir_segurando(entrada, dispositivo, musica)
+        else:
+            conduzir(entrada, dispositivo, musica)
         print("[+] Saindo do modo livre.")
         robo.postura_padrao()
 
@@ -138,7 +208,7 @@ def main():
             robo.postura_padrao()
             robo.led_normal()
 
-    except seguranca.BracoDireitoBloqueado as erro:
+    except (seguranca.BracoDireitoBloqueado, giro.GiroIndisponivel) as erro:
         seguranca.parada_de_emergencia()
         print("[!] Bloqueado por seguranca: {}".format(erro))
 
@@ -149,6 +219,7 @@ def main():
     finally:
         if vigia is not None:
             vigia.parar()
+            giro.remover()
         if dispositivo is not None:
             entrada.fechar(dispositivo)
 

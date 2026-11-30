@@ -13,7 +13,7 @@ def gravar_trajeto(entrada, dispositivo):
     `entrada` e o modulo de onde vem os comandos (controle ou teclado).
     """
     print("\n=== FASE 1: GRAVACAO DO TRAJETO ===")
-    print("Comandos: frente | esquerda | direita")
+    print("Comandos: frente | esquerda | direita | girar_esquerda | girar_direita")
     print("START encerra a gravacao e inicia a patrulha\n")
 
     trajeto = []
@@ -31,7 +31,11 @@ def gravar_trajeto(entrada, dispositivo):
             continue
 
         # "tras", "danca" e "sair" so valem no modo livre.
-        if comando not in ("frente", "esquerda", "direita"):
+        if comando.startswith("girar_") and not robo.giro_liberado():
+            print("[!] Giro nao liberado: rode o diagnostico.py.")
+            continue
+        if comando not in ("frente", "esquerda", "direita",
+                           "girar_esquerda", "girar_direita"):
             print("[!] '{}' nao e usado na gravacao.".format(comando))
             continue
 
@@ -53,7 +57,9 @@ def inverter_trajeto(trajeto, com_giro):
     com_giro=False: o robo nao gira (giro nao liberado), entao desfaz cada
     passo: frente vira tras e o passo lateral vai para o outro lado.
     """
-    troca = {"esquerda": "direita", "direita": "esquerda"}
+    troca = {"esquerda": "direita", "direita": "esquerda",
+             "girar_esquerda": "girar_direita",
+             "girar_direita": "girar_esquerda"}
     if not com_giro:
         troca.update({"frente": "tras", "tras": "frente"})
     return [troca.get(acao, acao) for acao in reversed(trajeto)]

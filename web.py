@@ -22,7 +22,7 @@ import estado
 import sensores
 
 COMANDOS_TRAJETO = ("frente", "tras", "esquerda", "direita", "start",
-                    "danca", "sair")
+                    "danca", "sair", "girar_esquerda", "girar_direita")
 COMANDOS_SENSOR = ("som", "movimento", "parada")
 
 modo_livre = False   # o livre.py muda para True antes de abrir()
@@ -52,6 +52,10 @@ _BOTOES_MISSAO = """<div class="grade">
 <button class="start" onclick="cmd('start')">START</button>
 <button onclick="cmd('direita')">&#8594;</button>
 </div>
+<div class="grade" style="grid-template-columns:1fr 1fr">
+<button onclick="cmd('girar_esquerda')">&#8634; Girar</button>
+<button onclick="cmd('girar_direita')">Girar &#8635;</button>
+</div>
 <h2>Simular sensores</h2>
 <div class="grade" style="grid-template-columns:1fr 1fr">
 <button class="sim" onclick="cmd('som')">Som</button>
@@ -65,6 +69,10 @@ _BOTOES_LIVRE = """<div class="grade">
 <button onclick="cmd('esquerda')">&#8592;</button>
 <button onclick="cmd('tras')">&#8595;</button>
 <button onclick="cmd('direita')">&#8594;</button>
+</div>
+<div class="grade" style="grid-template-columns:1fr 1fr">
+<button onclick="cmd('girar_esquerda')">&#8634; Girar</button>
+<button onclick="cmd('girar_direita')">Girar &#8635;</button>
 </div>
 <div class="grade" style="grid-template-columns:1fr">
 <button class="start" onclick="cmd('danca')">DAN&Ccedil;AR / PARAR</button>

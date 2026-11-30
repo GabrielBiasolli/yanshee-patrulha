@@ -7,6 +7,7 @@ Patrulha Yanshee - ponto de entrada.
   seguranca.py   protecao do braco direito: vigia e parada de emergencia
   diagnostico.py mede quais movimentos mexem o braco direito (rodar antes)
   robo.py        YanAPI: caminhada, giro, servos, LED e musica
+  giro.py        copia temporaria do giro sem o braco direito
   coreografia.py danca propria com musica (so braco esquerdo e cabeca)
   sensores.py    RPi.GPIO: som e PIR com anti-falso positivo
   controle.py    evdev: leitura do controle USB (8BitDo ou generico)
@@ -28,6 +29,7 @@ um print() com acento derruba o programa com UnicodeEncodeError.
 """
 
 import config
+import giro
 import patrulha
 import robo
 import seguranca
@@ -105,6 +107,7 @@ def main():
         musica = robo.preparar_musica()
         print("[+] Musica da danca: '{}'".format(musica))
 
+        robo.preparar_giro()
         robo.postura_padrao()
         robo.led_normal()
 
@@ -138,7 +141,8 @@ def main():
             except Exception as erro:
                 print("[!] Falha ao parar o robo: {}".format(erro))
 
-    except (seguranca.BracoDireitoBloqueado, robo.MovimentoNaoLiberado) as erro:
+    except (seguranca.BracoDireitoBloqueado, robo.MovimentoNaoLiberado,
+            giro.GiroIndisponivel) as erro:
         seguranca.parada_de_emergencia()
         print("[!] Bloqueado por seguranca: {}".format(erro))
 
@@ -149,6 +153,7 @@ def main():
     finally:
         if vigia is not None:
             vigia.parar()
+            giro.remover()
         if dispositivo is not None:
             entrada.fechar(dispositivo)
         sensores.liberar()
