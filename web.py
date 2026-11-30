@@ -2,9 +2,10 @@
 """Controle pelo celular: o robo serve uma pagina com botoes na rede Wi-Fi.
 
 Tem as mesmas funcoes do controle.py (abrir, fechar, descartar_pendentes,
-esperar_comando), entao a Fase 1 funciona igual. Alem das setas e do START,
-a pagina simula os sensores (som / movimento) e tem um botao PARAR que
-encerra a patrulha e volta o robo ao reset.
+ler_pendente, esperar_comando), entao a Fase 1 funciona igual. Alem das setas
+e do START, a pagina simula os sensores (som / movimento) e tem um botao PARAR
+que encerra a patrulha e volta o robo ao reset. No modo livre (livre.py) ela
+mostra setas, DANCAR e SAIR.
 
 So usa a biblioteca padrao (Python 3.5).
 """
@@ -20,12 +21,15 @@ import config
 import estado
 import sensores
 
-COMANDOS_TRAJETO = ("frente", "esquerda", "direita", "start")
+COMANDOS_TRAJETO = ("frente", "tras", "esquerda", "direita", "start",
+                    "danca", "sair")
 COMANDOS_SENSOR = ("som", "movimento", "parada")
+
+modo_livre = False   # o livre.py muda para True antes de abrir()
 
 _fila = queue.Queue()
 
-PAGINA = """<!doctype html>
+_CABECALHO = """<!doctype html>
 <html lang="pt-br"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Yanshee</title>
@@ -40,7 +44,9 @@ button:active{opacity:.6}
 h2{font-size:14px;color:#999;margin:18px 0 8px;font-weight:normal}
 </style></head><body>
 <div id="estado">conectando...</div>
-<div class="grade">
+"""
+
+_BOTOES_MISSAO = """<div class="grade">
 <span></span><button onclick="cmd('frente')">&#8593;</button><span></span>
 <button onclick="cmd('esquerda')">&#8592;</button>
 <button class="start" onclick="cmd('start')">START</button>
@@ -52,7 +58,21 @@ h2{font-size:14px;color:#999;margin:18px 0 8px;font-weight:normal}
 <button class="sim" onclick="cmd('movimento')">Movimento</button>
 </div>
 <button class="parar" onclick="cmd('parada')">PARAR PATRULHA</button>
-<script>
+"""
+
+_BOTOES_LIVRE = """<div class="grade">
+<span></span><button onclick="cmd('frente')">&#8593;</button><span></span>
+<button onclick="cmd('esquerda')">&#8592;</button>
+<button onclick="cmd('tras')">&#8595;</button>
+<button onclick="cmd('direita')">&#8594;</button>
+</div>
+<div class="grade" style="grid-template-columns:1fr">
+<button class="start" onclick="cmd('danca')">DAN&Ccedil;AR / PARAR</button>
+</div>
+<button class="parar" onclick="cmd('sair')">SAIR</button>
+"""
+
+_SCRIPT = """<script>
 function cmd(c){fetch('/cmd/'+c,{method:'POST'}).then(atualizar);}
 function atualizar(){
   fetch('/estado').then(function(r){return r.json();}).then(function(e){
@@ -70,7 +90,9 @@ class _Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/":
-            self._responder(200, "text/html; charset=utf-8", PAGINA)
+            botoes = _BOTOES_LIVRE if modo_livre else _BOTOES_MISSAO
+            self._responder(200, "text/html; charset=utf-8",
+                            _CABECALHO + botoes + _SCRIPT)
         elif self.path == "/estado":
             self._responder(200, "application/json", json.dumps(estado.copia()))
         else:
@@ -138,6 +160,14 @@ def descartar_pendentes(servidor):
             _fila.get_nowait()
         except queue.Empty:
             return
+
+
+def ler_pendente(servidor):
+    """Sem bloquear: devolve o proximo comando da pagina, ou None."""
+    try:
+        return _fila.get_nowait()
+    except queue.Empty:
+        return None
 
 
 def esperar_comando(servidor):

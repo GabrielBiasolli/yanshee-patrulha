@@ -49,8 +49,9 @@ def _pose(base, braco, cotovelo, cabeca):
     }
 
 
-def dancar(musica, duracao=None):
-    """Toca a musica e repete a coreografia por `duracao` segundos."""
+def dancar(musica, duracao=None, deve_parar=None):
+    """Toca a musica e repete a coreografia por `duracao` segundos.
+    `deve_parar` e consultado entre os passos para encerrar antes."""
     if duracao is None:
         duracao = config.DURACAO_DANCA
     base = robo.ler_servos(SERVOS_DANCA)
@@ -60,6 +61,9 @@ def dancar(musica, duracao=None):
         while time.time() < fim:
             for braco, cotovelo, cabeca, ms in PASSOS_DANCA:
                 if time.time() >= fim:
+                    break
+                if deve_parar is not None and deve_parar():
+                    fim = 0
                     break
                 robo.mover_servos(_pose(base, braco, cotovelo, cabeca), ms)
     finally:

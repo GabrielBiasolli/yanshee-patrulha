@@ -1,13 +1,39 @@
 # -*- coding: utf-8 -*-
-"""Leitura do controle USB 8-bit via evdev."""
+"""Leitura do controle USB (8BitDo ou generico) via evdev.
+
+Cada modelo e cada modo do controle manda codigos diferentes, entao o
+mapeamento pode ser CALIBRADO no proprio robo:
+
+    sudo python3 teste_controle.py calibrar
+
+Isso grava o controle_mapa.json. Sem esse arquivo, vale o mapeamento padrao
+do config.py.
+
+Um "acionamento" e a tripla (tipo, codigo, sentido): botao apertado
+(sentido 1) ou eixo/HAT empurrado para um lado (sentido -1 ou 1).
+"""
+
+import json
+import os
 
 from evdev import InputDevice, ecodes, list_devices
 
 import config
 
+COMANDOS = ("frente", "tras", "esquerda", "direita", "start", "danca", "sair")
+
+ARQUIVO_MAPA = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "controle_mapa.json")
+
 # Faixa de codigos de botoes de joystick/gamepad (BTN_JOYSTICK..BTN_GAMEPAD).
 # Teclado e mouse nao tem nenhum botao nessa faixa.
 _BOTOES_JOYSTICK = range(0x120, 0x140)
+
+_ZONA_MORTA = 0.6   # fracao do curso do eixo para contar como "empurrado"
+
+_mapa = {}      # (tipo, codigo, sentido) -> comando
+_faixas = {}    # codigo do eixo -> (minimo, maximo)
+_posicao = {}   # codigo do eixo -> sentido atual (-1, 0, 1)
 
 
 class ControleNaoEncontrado(Exception):
@@ -29,6 +55,93 @@ def _procurar_controle():
     return None
 
 
+# --- Mapeamento ----------------------------------------------------------------
+
+def mapa_padrao():
+    """Mapeamento do config.py. Aceita o direcional como eixo ou como HAT."""
+    mapa = {}
+    for horizontal, vertical in ((config.EIXO_HORIZONTAL, config.EIXO_VERTICAL),
+                                 (ecodes.ABS_HAT0X, ecodes.ABS_HAT0Y)):
+        mapa[(ecodes.EV_ABS, vertical, -1)] = "frente"
+        mapa[(ecodes.EV_ABS, vertical, 1)] = "tras"
+        mapa[(ecodes.EV_ABS, horizontal, -1)] = "esquerda"
+        mapa[(ecodes.EV_ABS, horizontal, 1)] = "direita"
+    mapa[(ecodes.EV_KEY, config.BOTAO_START, 1)] = "start"
+    mapa[(ecodes.EV_KEY, config.BOTAO_DANCA, 1)] = "danca"
+    mapa[(ecodes.EV_KEY, config.BOTAO_SAIR, 1)] = "sair"
+    return mapa
+
+
+def carregar_mapa():
+    """Devolve (mapa, origem): o calibrado, se existir, ou o padrao."""
+    if not os.path.exists(ARQUIVO_MAPA):
+        return mapa_padrao(), "padrao do config.py"
+    try:
+        with open(ARQUIVO_MAPA) as arquivo:
+            dados = json.load(arquivo)
+        mapa = dict(((int(tipo), int(codigo), int(sentido)), comando)
+                    for comando, (tipo, codigo, sentido)
+                    in dados["comandos"].items())
+    except (IOError, ValueError, KeyError, TypeError) as erro:
+        print("[!] controle_mapa.json invalido ({}). Usando o padrao.".format(erro))
+        return mapa_padrao(), "padrao do config.py"
+    return mapa, "calibrado (controle_mapa.json)"
+
+
+def salvar_mapa(comandos, nome_controle):
+    """`comandos` e um dicionario comando -> (tipo, codigo, sentido)."""
+    dados = {"controle": nome_controle,
+             "comandos": dict((c, list(v)) for c, v in comandos.items())}
+    with open(ARQUIVO_MAPA, "w") as arquivo:
+        json.dump(dados, arquivo, indent=2, sort_keys=True)
+        arquivo.write("\n")
+
+
+# --- Eventos -------------------------------------------------------------------
+
+def _sentido_do_eixo(valor, minimo, maximo):
+    meio = (maximo - minimo) / 2.0
+    if meio <= 0:
+        return 0
+    posicao = (valor - (minimo + meio)) / meio   # -1.0 a 1.0
+    if posicao > _ZONA_MORTA:
+        return 1
+    if posicao < -_ZONA_MORTA:
+        return -1
+    return 0
+
+
+def preparar(dispositivo):
+    """Le a faixa e a posicao de repouso de cada eixo do controle."""
+    _faixas.clear()
+    _posicao.clear()
+    for codigo, info in dispositivo.capabilities().get(ecodes.EV_ABS, []):
+        _faixas[codigo] = (info.min, info.max)
+        _posicao[codigo] = _sentido_do_eixo(info.value, info.min, info.max)
+
+
+def detectar_acionamento(evento):
+    """Devolve (tipo, codigo, sentido) quando um botao e apertado ou um eixo
+    SAI do repouso para um lado. Ignora o soltar e a repeticao."""
+    if evento.type == ecodes.EV_KEY:
+        if evento.value == 1:
+            return (evento.type, evento.code, 1)
+    elif evento.type == ecodes.EV_ABS and evento.code in _faixas:
+        sentido = _sentido_do_eixo(evento.value, *_faixas[evento.code])
+        if sentido != _posicao.get(evento.code, 0):
+            _posicao[evento.code] = sentido
+            if sentido:
+                return (evento.type, evento.code, sentido)
+    return None
+
+
+def traduzir_evento(evento):
+    """Converte um evento do evdev em um dos COMANDOS, ou None."""
+    return _mapa.get(detectar_acionamento(evento))
+
+
+# --- Interface usada pelos programas ---------------------------------------------
+
 def abrir():
     if config.DEVICE_PATH:
         try:
@@ -42,7 +155,13 @@ def abrir():
             raise ControleNaoEncontrado(
                 "Nenhum controle USB encontrado. Ele esta conectado?")
 
+    preparar(dispositivo)
+    mapa, origem = carregar_mapa()
+    _mapa.clear()
+    _mapa.update(mapa)
+
     print("[+] Controle: {} ({})".format(dispositivo.name, _caminho(dispositivo)))
+    print("[+] Mapeamento: {}".format(origem))
     try:
         dispositivo.grab()   # uso exclusivo: os botoes nao vazam para o sistema
     except IOError:
@@ -58,28 +177,24 @@ def fechar(dispositivo):
     dispositivo.close()
 
 
-def traduzir_evento(evento):
-    """Converte um evento do evdev em "frente", "esquerda", "direita",
-    "start" ou None. So reage ao apertar (ignora o soltar)."""
-    if evento.type == ecodes.EV_KEY:
-        if evento.code == config.BOTAO_START and evento.value == 1:
-            return "start"
-    elif evento.type == ecodes.EV_ABS:
-        if evento.code == config.EIXO_VERTICAL and evento.value == config.VALOR_EIXO_MIN:
-            return "frente"
-        if evento.code == config.EIXO_HORIZONTAL:
-            if evento.value == config.VALOR_EIXO_MIN:
-                return "esquerda"
-            if evento.value == config.VALOR_EIXO_MAX:
-                return "direita"
-    return None
-
-
 def descartar_pendentes(dispositivo):
     """Joga fora o que foi apertado enquanto o robo se mexia, para nao
     virar passo fantasma."""
-    while dispositivo.read_one() is not None:
-        pass
+    evento = dispositivo.read_one()
+    while evento is not None:
+        detectar_acionamento(evento)   # mantem a posicao dos eixos em dia
+        evento = dispositivo.read_one()
+
+
+def ler_pendente(dispositivo):
+    """Sem bloquear: devolve o proximo comando ja apertado, ou None."""
+    evento = dispositivo.read_one()
+    while evento is not None:
+        comando = traduzir_evento(evento)
+        if comando:
+            return comando
+        evento = dispositivo.read_one()
+    return None
 
 
 def esperar_comando(dispositivo):

@@ -12,6 +12,9 @@ TECLAS = {
     "a": "esquerda", "esquerda": "esquerda",
     "d": "direita", "direita": "direita",
     "p": "start", "start": "start",
+    "s": "tras", "tras": "tras",
+    "m": "danca", "danca": "danca",
+    "q": "sair", "sair": "sair",
 }
 
 
@@ -33,10 +36,21 @@ def descartar_pendentes(dispositivo):
         pass   # stdin nao e um terminal (ex.: redirecionado): nada a limpar
 
 
+def ler_pendente(dispositivo):
+    """Sem bloquear: devolve o comando de uma linha ja digitada, ou None."""
+    try:
+        import select
+        if not select.select([sys.stdin], [], [], 0)[0]:
+            return None
+        return TECLAS.get(sys.stdin.readline().strip().lower())
+    except Exception:
+        return None
+
+
 def esperar_comando(dispositivo):
     """Bloqueia ate o usuario digitar um comando valido + ENTER."""
     while True:
         texto = input("comando> ").strip().lower()
         if texto in TECLAS:
             return TECLAS[texto]
-        print("[!] Comando invalido. Use w, a, d ou p.")
+        print("[!] Comando invalido. Use w, a, s, d, p, m ou q.")

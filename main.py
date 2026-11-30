@@ -9,11 +9,13 @@ Patrulha Yanshee - ponto de entrada.
   robo.py        YanAPI: caminhada, giro, servos, LED e musica
   coreografia.py danca propria com musica (so braco esquerdo e cabeca)
   sensores.py    RPi.GPIO: som e PIR com anti-falso positivo
-  controle.py  evdev: leitura do controle USB 8-bit
-  web.py       controle pelo celular (pagina com botoes) para testes
-  teclado.py   substituto do controle para testes (comandos no terminal)
-  estado.py    estado atual da missao, exibido na pagina do celular
-  patrulha.py  as fases: gravar, patrulhar, reagir
+  controle.py    evdev: leitura do controle USB (8BitDo ou generico)
+  web.py         controle pelo celular (pagina com botoes) para testes
+  teclado.py     substituto do controle para testes (comandos no terminal)
+  estado.py      estado atual da missao, exibido na pagina do celular
+  patrulha.py    as fases: gravar, patrulhar, reagir
+  livre.py       modo livre: mover o robo e testar a danca
+  teste_controle.py  testa e calibra o controle, sem mexer o robo
 
 Para testar sem o controle, mude MODO_ENTRADA no config.py para "web",
 "teclado" ou "fixo".
@@ -163,10 +165,9 @@ if __name__ == "__main__":
 # 0) Instalar as dependencias do controle (uma vez):
 #      ./instalar.sh
 #
-# 1) Descobrir o eventX do controle e os codigos dos botoes:
-#      sudo evtest             # escolha o numero do "USB Gamepad" na lista,
-#                               # aperte direcional/START e anote type/code/value
-#      ls -l /dev/input/by-id/  # mostra qual eventX e o joystick
+# 1) Calibrar e conferir o controle (o robo nao se mexe):
+#      sudo python3 teste_controle.py calibrar
+#      sudo python3 teste_controle.py
 #
 # 2) Descobrir quais movimentos nao mexem o braco direito (fios DESCONECTADOS):
 #      sudo python3 diagnostico.py
@@ -177,5 +178,8 @@ if __name__ == "__main__":
 # 4) Testar so a danca:
 #      sudo python3 coreografia.py
 #
-# 5) Rodar (de dentro da pasta do projeto):
+# 5) Modo livre (andar a vontade e dancar):
+#      sudo python3 livre.py
+#
+# 6) Rodar a missao (de dentro da pasta do projeto):
 #      sudo python3 main.py

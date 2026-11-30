@@ -6,8 +6,10 @@
 
 echo "[*] Instalando evdev e evtest..."
 if ! sudo apt-get install -y python3-evdev evtest; then
-    echo "[!] apt falhou; tentando pelo pip"
-    sudo pip3 install evdev
+    echo "[!] apt falhou; tentando pelo pip (versao que aceita Python 3.5)"
+    # Sem fixar a versao, o pip pode baixar um evdev que nao roda no 3.5.
+    # O pip compila o pacote: precisa de gcc e python3-dev no robo.
+    sudo pip3 install "evdev==1.3.0"
 fi
 
 echo "[*] Conferindo..."

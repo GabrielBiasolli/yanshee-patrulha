@@ -9,6 +9,7 @@ ROBO_IP = "127.0.0.1"
 #                e botao PARAR (melhor modo para testar andando junto)
 #  "teclado"  -> digita os comandos no terminal/SSH (teste sem controle)
 #                w = frente | a = esquerda | d = direita | p = START
+#                (modo livre: s = tras | m = dancar | q = sair)
 #  "fixo"     -> pula a gravacao e patrulha direto o TRAJETO_FIXO
 # Se o controle (ou o evdev) nao for encontrado, o programa cai sozinho no
 # modo "web" em vez de travar.
@@ -29,21 +30,20 @@ PINO_PIR = 27   # pino fisico 13
 SOM_ATIVO_EM_ALTO = True   # alguns clones do KY-037 sao ativos em LOW: use False
 PIR_ATIVO_EM_ALTO = True
 
-# --- Controle USB 8-bit (evdev) ---------------------------------------------
+# --- Controle USB (8BitDo ou generico, via evdev) ----------------------------
 # None = procura sozinho o primeiro joystick/gamepad conectado.
 # Se tiver mais de um, fixe o caminho, ex.: "/dev/input/event2"
-# (descubra com "sudo evtest"; veja o fim do main.py).
+# (descubra com "sudo python3 teste_controle.py").
 DEVICE_PATH = None
 
-# A maioria dos controles 8-bit genericos ("USB Gamepad", DragonRise) manda o
-# direcional como EIXO (EV_ABS) com valores 0 / 127 / 255.
-# Se o seu mandar como HAT, use eixos 16/17 (ABS_HAT0X/ABS_HAT0Y) e
-# valores -1 / 1.
+# NAO ADIVINHE OS CODIGOS: rode "sudo python3 teste_controle.py calibrar".
+# A calibracao grava o controle_mapa.json, que tem prioridade sobre os valores
+# abaixo. Estes so valem sem calibracao (o HAT 16/17 tambem e aceito).
 EIXO_HORIZONTAL = 0     # ABS_X   (esquerda / direita)
 EIXO_VERTICAL = 1       # ABS_Y   (cima / baixo)
-VALOR_EIXO_MIN = 0      # cima ou esquerda
-VALOR_EIXO_MAX = 255    # baixo ou direita
-BOTAO_START = 297       # BTN_BASE4 na maioria dos genericos; confirme no evtest
+BOTAO_START = 297       # inicia a patrulha
+BOTAO_DANCA = 289       # modo livre: dancar
+BOTAO_SAIR = 296        # modo livre: sair
 
 # --- Tempos ------------------------------------------------------------------
 TEMPO_ESCUTA = 1.5          # s parado ouvindo os sensores a cada passo

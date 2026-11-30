@@ -30,6 +30,11 @@ def gravar_trajeto(entrada, dispositivo):
             estado.atualizar(mensagem="Grave pelo menos um passo antes do START")
             continue
 
+        # "tras", "danca" e "sair" so valem no modo livre.
+        if comando not in ("frente", "esquerda", "direita"):
+            print("[!] '{}' nao e usado na gravacao.".format(comando))
+            continue
+
         estado.atualizar(mensagem="Executando: {}".format(comando))
         robo.executar_passo(comando)
         trajeto.append(comando)
