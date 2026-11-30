@@ -50,7 +50,8 @@ MARCHA = {
 # comando -> (movimento original do robo, nome da copia sem o braco direito)
 GIRO = {"girar_esquerda": ("TurnLeft", "TurnLeft_semBD"),
         "girar_direita": ("TurnRight", "TurnRight_semBD")}
-PASTAS_HTS = ["/mnt/1xrobot/res/hts", "/home/pi/Documents/motions"]
+PASTAS_HTS = ["/opt/yanshee/lib/move/hts", "/mnt/1xrobot/res/hts",
+              "/home/pi/Documents/motions"]
 REGISTRO = 33            # bytes por registro do arquivo .hts
 
 # Direcional enviado como botoes (BTN_DPAD_*), usado por alguns controles.
