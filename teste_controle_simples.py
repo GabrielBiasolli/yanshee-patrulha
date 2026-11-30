@@ -6,6 +6,7 @@
     sudo python3 teste_controle_simples.py girar    # analogico direito gira
 
 SEGURE o direcional para andar e solte para parar. Ctrl+C encerra.
+Botao Y: soco com o braco esquerdo.
 
 DESCONECTE os fios dos sensores: este teste nao passa pelo diagnostico do
 braco direito. O teste para se o braco direito sair do lugar.
@@ -37,6 +38,12 @@ VELOCIDADE_LATERAL = 5   # 1 a 5
 PASSOS_MAXIMOS = 20      # por vez; limita a caminhada se o programa morrer
 DESCANSO = 3.0           # s parado ate sair do modo de caminhada
 LIMITE_GRAUS = 5
+BOTAO_SOCO = 308         # Y no 8BitDo (xpad)
+# Se o braco esquerdo for para tras, ou o cotovelo dobrar ao contrario: -1.
+SENTIDO_OMBRO = 1
+SENTIDO_COTOVELO = 1
+# (ombro, cotovelo, ms): graus a partir da pose em que o braco esta
+SOCO = [(30, 60, 400), (90, 0, 200), (90, 0, 300), (0, 0, 600)]
 EIXO_GIRO = 3            # analogico direito, horizontal (ABS_RX no xpad)
 BRACO_DIREITO = ["RightShoulderRoll", "RightShoulderFlex", "RightElbowFlex"]
 
@@ -229,6 +236,19 @@ def girar(comando, inicial):
     return True
 
 
+def socar():
+    """Soco com o braco ESQUERDO. Nenhum servo do braco direito e comandado."""
+    nomes = ["LeftShoulderFlex", "LeftElbowFlex"]
+    dados = YanAPI.get_servos_angles(nomes)["data"]
+    base = [int(dados[nome]) for nome in nomes]
+    for ombro, cotovelo, ms in SOCO:
+        alvo = (base[0] + ombro * SENTIDO_OMBRO,
+                base[1] + cotovelo * SENTIDO_COTOVELO)
+        YanAPI.set_servos_angles(
+            dict((n, max(0, min(180, a))) for n, a in zip(nomes, alvo)), ms)
+        time.sleep(ms / 1000.0)
+
+
 def conduzir(controle, faixas, inicial, modo_giro):
     apertados = {}      # o que esta sendo segurado
     andando = None      # comando da caminhada em andamento
@@ -238,7 +258,11 @@ def conduzir(controle, faixas, inicial, modo_giro):
 
     while True:
         evento = controle.read_one()
+        soco = False
         while evento is not None:
+            if (evento.type == ecodes.EV_KEY and evento.code == BOTAO_SOCO
+                    and evento.value == 1):
+                soco = True
             atualizar(evento, faixas, apertados)
             evento = controle.read_one()
         # o giro tem prioridade sobre a caminhada
@@ -246,7 +270,15 @@ def conduzir(controle, faixas, inicial, modo_giro):
         if comando is None or not modo_giro:
             comando = next((c for c in apertados.values() if c in MARCHA), None)
 
-        if comando in GIRO:
+        if soco:
+            # para de andar antes: o soco desloca o peso do robo
+            if na_marcha:
+                parar_marcha()
+                sair_da_marcha()
+                andando, na_marcha = None, False
+            print("> soco")
+            socar()
+        elif comando in GIRO:
             if na_marcha:
                 parar_marcha()
                 sair_da_marcha()

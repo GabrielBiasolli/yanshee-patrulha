@@ -138,6 +138,16 @@ sh instalar.sh
 
 Se o `apt` falhar, o script tenta `pip3 install evdev==1.3.0`, que precisa compilar (`gcc` e `python3-dev`). Se nada funcionar, **siga mesmo assim**: sem `evdev` o programa usa o celular no lugar do controle.
 
+### 1.7 Controle 8BitDo (a cada vez que o robô ligar)
+
+```bash
+sh controle_8bitdo.sh
+```
+
+Se o `lsusb` mostrar `2dc8:301c`, o receptor está **sem controle**: ligue o controle até o código virar `2dc8:310a`.
+
+> Se você editou o `config.py` no robô, o `git pull` pode recusar. Guarde com `git stash`, atualize e reaplique os valores à mão.
+
 ### 1.6 Conferir o código no Python do robô
 
 ```bash
@@ -194,7 +204,7 @@ sudo python3 teste_controle.py calibrar
 sudo python3 teste_controle.py
 ```
 
-Todos os sete comandos precisam aparecer. Detalhes e problemas em [MODOS_DE_TESTE.md](MODOS_DE_TESTE.md).
+Todos os comandos precisam aparecer (andar, girar, START, dançar, sair e soco). Detalhes e problemas em [MODOS_DE_TESTE.md](MODOS_DE_TESTE.md).
 
 ### 2.5 Liberar a caminhada
 
@@ -222,11 +232,10 @@ sudo python3 livre.py controle
 
 Este modo aceita **só o controle**: sem ele, o programa encerra. Não use o botão de dançar ainda (a dança é conferida na Fase 3).
 
-- [ ] ↑ anda para a frente.
+- [ ] **Segurar** ↑ anda para a frente; soltar para.
 - [ ] ↓ anda de ré.
 - [ ] ← vai para a esquerda e → para a direita (passos laterais).
-- [ ] Um toque faz um comando e o robô para; segurar o direcional não repete.
-- [ ] Botões apertados durante o movimento são ignorados.
+- [ ] Soltar o direcional sempre para o robô.
 - [ ] **Ctrl+C** no terminal para o robô no meio de uma caminhada.
 - [ ] O botão de sair encerra o programa.
 - [ ] O braço direito não se mexeu.
@@ -266,13 +275,14 @@ Depois volte para `AMPLITUDE_DANCA = 1.0` e repita.
 sudo python3 diagnostico.py
 ```
 
-Agora teste **todos** os itens: `reset`, caminhada, giro e dança. ENTER testa, `p` pula, `q` encerra. A linha sugerida no fim só contém o que foi testado nesta rodada, e substitui a anterior no `config.py`.
+Agora teste **todos** os itens: `reset`, caminhada, giro (a cópia sem o braço direito) e dança. ENTER testa, `p` pula, `q` encerra. A linha sugerida no fim só contém o que foi testado nesta rodada, e substitui a anterior no `config.py`.
 
 | Resultado | Consequência |
 |---|---|
 | `passo` aprovado | Pode seguir |
 | `passo` reprovado | **A patrulha não roda.** Não libere à mão: leve o resultado ao grupo |
-| `turn around` reprovado | Normal ser assim. Sem giro, esquerda/direita são passos laterais e a volta é de ré |
+| `giro` aprovado | Analógico direito gira |
+| `giro` reprovado | Não libere. A volta da patrulha será de ré |
 | `reset` reprovado | O robô não volta à postura padrão entre os testes |
 
 Se o robô for trocado, repita o diagnóstico.
@@ -300,20 +310,17 @@ O básico do controle já foi validado em 2.6; aqui o objetivo é **ajustar**. C
 | Se... | Ajuste |
 |---|---|
 | Tropeça ou cai | `VELOCIDADE_FRENTE` e `VELOCIDADE_LATERAL` para 2 |
-| Anda demais ou de menos por toque | `PASSOS_POR_COMANDO` |
+| Anda demais ou de menos por toque (patrulha) | `PASSOS_POR_COMANDO` |
+| Soco vai para o lado errado | `SENTIDO_LEVANTAR_BRACO` / `SENTIDO_DOBRAR_COTOVELO` |
 | Ritmo da passada ruim | `PERIODO_PASSO` (1 a 5) |
 
-### 4.1 Calibrar o giro (só se `turn around` foi aprovado)
+### 4.1 Calibrar a meia-volta (só com `giro` liberado)
 
-```bash
-python3 -c "
-import config, robo, seguranca
-robo.iniciar()
-v = seguranca.Vigia(); v.start()
-robo.girar('left', config.REPEAT_GIRO_180)"
-```
+No modo livre, conte quantos giros curtos dão cerca de 180° e coloque o número em `REPEAT_GIRO_180`.
 
-Ajuste `REPEAT_GIRO_180` até dar cerca de 180°.
+### Como o giro funciona
+
+O `turn around` e o `TurnLeft`/`TurnRight` originais mexem o braço direito. O programa lê os dois últimos em `/opt/yanshee/lib/move/hts`, cria cópias sem os comandos dos servos 1, 2 e 3, envia ao robô e **apaga as cópias ao encerrar**. Os originais não são alterados. Se a conexão cair, as cópias sobram e são substituídas na próxima execução.
 
 ---
 
@@ -358,7 +365,7 @@ O repouso deve ser `0` e o estímulo, `1`. O pulso do som é curto e nem toda pa
 
 ### Como a missão funciona
 
-1. **Gravação:** você guia o robô (frente, esquerda, direita) e aperta START.
+1. **Gravação:** você guia o robô (frente, passos laterais e, com `giro` liberado, giros) e aperta START.
 2. **Patrulha:** ele repete o trajeto, ida e volta, parando cerca de 1,8 s depois de cada passo para escutar.
 3. **Reação:** som ou movimento durante a pausa fazem o LED piscar vermelho e o robô dançar.
 4. Ele encerra.
@@ -418,7 +425,7 @@ Espere desligar antes de tirar a energia. Se você ajustou o `config.py` no rob�
 | Robô ficou agachado depois de um Ctrl+C | Saiu sem encerrar o modo de caminhada | `python3 -c "import robo; robo.iniciar(); robo.sair_da_caminhada()"` (alguém segurando) |
 | A página não abre no celular | Redes diferentes ou rede isolada | Hotspot do celular |
 | `Address already in use` | Execução anterior ainda aberta | `sudo pkill -f main.py; sudo pkill -f livre.py` |
-| `Nenhum controle USB encontrado` | Não conectado ou modo sem driver | [MODOS_DE_TESTE.md](MODOS_DE_TESTE.md), item 1.3 |
+| `Nenhum controle USB encontrado` | `xpad` não avisado, ou controle desligado | Fase 1.7; depois [MODOS_DE_TESTE.md](MODOS_DE_TESTE.md), item 1.3 |
 | Botão faz a coisa errada | Mapeamento de outro controle ou modo | `sudo python3 teste_controle.py calibrar` |
 | `Permission denied` em GPIO ou `/dev/input` | Faltou `sudo` | Use `sudo` |
 | Dispara sozinho | Som sensível demais ou PIR estabilizando | Recalibre; aumente `TEMPO_ESTABILIZACAO` |
@@ -435,7 +442,9 @@ Espere desligar antes de tirar a energia. Se você ajustou o `config.py` no rob�
 |---|---|---|
 | `MODO_ENTRADA` | `"controle"` | `"web"`, `"teclado"` ou `"fixo"` |
 | `MOVIMENTOS_LIBERADOS` | `[]` | Preenchido pelo diagnóstico |
-| `VELOCIDADE_FRENTE` / `VELOCIDADE_LATERAL` | 3 | 1 a 5 |
+| `VELOCIDADE_FRENTE` / `VELOCIDADE_LATERAL` | 4 / 5 | 1 a 5 |
+| `PASSOS_MAXIMOS` | 20 | Limite por vez ao segurar |
+| `PASSOS_SOCO` | 4 poses | Soco |
 | `PASSOS_POR_COMANDO` | 4 | Passos por toque |
 | `PERIODO_PASSO` | 1 | Ritmo da caminhada |
 | `REPEAT_GIRO_180` | 6 | Giro de meia-volta |

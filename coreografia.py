@@ -49,6 +49,16 @@ def _pose(base, braco, cotovelo, cabeca):
     }
 
 
+def socar():
+    """Soco com o braco esquerdo, voltando a pose em que estava."""
+    base = robo.ler_servos((BRACO, COTOVELO))
+    for braco, cotovelo, ms in config.PASSOS_SOCO:
+        robo.mover_servos({
+            BRACO: base[BRACO] + braco * config.SENTIDO_LEVANTAR_BRACO,
+            COTOVELO: base[COTOVELO] + cotovelo * config.SENTIDO_DOBRAR_COTOVELO,
+        }, ms)
+
+
 def dancar(musica, duracao=None, deve_parar=None):
     """Toca a musica e repete a coreografia por `duracao` segundos.
     `deve_parar` e consultado entre os passos para encerrar antes."""

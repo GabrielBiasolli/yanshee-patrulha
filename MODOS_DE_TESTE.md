@@ -20,7 +20,7 @@ Funciona com 8BitDo e controles genéricos ligados por USB (cabo ou receptor). C
 sudo python3 teste_controle.py calibrar
 ```
 
-O programa pede, um por um: cima, baixo, esquerda, direita, START, o botão de **dançar** e o botão de **sair**. Aperte e solte. No fim ele grava o `controle_mapa.json`.
+O programa pede, um por um: cima, baixo, esquerda, direita, o analógico direito para os dois lados, START e os botões de **dançar**, **sair** e **soco**. Aperte e solte. No fim ele grava o `controle_mapa.json`.
 
 - **Ctrl+C** cancela sem gravar.
 - O arquivo é específico do controle: ele fica no robô e não vai para o git.
@@ -67,32 +67,32 @@ Sem argumento e sem controle conectado, o programa cai sozinho no `web`.
 
 ### Comandos
 
-| Ação | Controle | Celular | Teclado (+ ENTER) |
+| Ação | Controle 8BitDo | Celular | Teclado (+ ENTER) |
 |---|---|---|---|
-| Frente | ↑ | ↑ | `w` |
-| Ré | ↓ | ↓ | `s` |
-| Esquerda | ← | ← | `a` |
-| Direita | → | → | `d` |
-| Dançar / parar a dança | botão de dançar | DANÇAR / PARAR | `m` |
-| Sair | botão de sair | SAIR | `q` |
+| Frente / ré | direcional ou analógico esquerdo ↑ ↓ | ↑ ↓ | `w` / `s` |
+| Passo lateral | ← → | ← → | `a` / `d` |
+| **Girar** | analógico **direito** ← → | Girar | `z` / `c` |
+| **Soco** (braço esquerdo) | **Y** | SOCO | `f` |
+| Dançar / parar a dança | A | DANÇAR / PARAR | `m` |
+| Sair | SELECT | SAIR | `q` |
 
-- **Cada toque executa um comando inteiro** (`PASSOS_POR_COMANDO` passos). Segurar o direcional não faz o robô andar sem parar.
-- O que for apertado **enquanto o robô anda** é descartado.
-- Esquerda e direita dão **passos laterais**. Se `"turn around"` estiver liberado, elas passam a **girar** o robô.
-- A dança dura `DURACAO_DANCA` segundos. Apertar dançar ou sair encerra antes (no fim do passo da coreografia). Para fechar o programa depois, aperte sair de novo.
+- **No controle, segure** para andar e solte para parar. No celular e no teclado, cada toque dá `PASSOS_POR_COMANDO` passos.
+- O giro é em blocos: segurando, repete; ao soltar, termina o bloco em andamento.
+- Apertar Y andando faz o robô parar antes do soco.
+- A dança dura `DURACAO_DANCA` segundos. Apertar dançar ou sair encerra antes.
 
 ### Parar
 
-- **Sair**: encerra normalmente, entre um comando e outro.
-- **Ctrl+C** no terminal: para na hora, inclusive no meio de um movimento. Mantenha o terminal SSH à mão.
-- O botão **não** interrompe uma caminhada em andamento.
+- **Sair**: encerra normalmente.
+- **Ctrl+C** no terminal: para na hora. Mantenha o terminal SSH à mão.
 
 ### Travas de segurança
 
 As mesmas da missão:
 
 - Andar exige `"passo"` em `MOVIMENTOS_LIBERADOS` (veja o `diagnostico.py`). Sem isso, as setas só avisam no terminal.
-- A dança funciona sem liberação, porque usa só o braço esquerdo e o pescoço.
+- Girar exige `"giro"` na mesma lista.
+- A dança e o soco funcionam sem liberação, porque não comandam o braço direito.
 - O vigia interrompe tudo se o braço direito sair do lugar. Se isso acontecer com o robô parado esperando comando, os movimentos param na hora, mas o programa só encerra no próximo comando.
 
 ---

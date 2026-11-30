@@ -21,6 +21,10 @@ sudo python3 teste_controle_simples.py
 
 Se aparecer `evdev nao instalado`: `sudo apt-get install python3-evdev`.
 
+## Controle 8BitDo
+
+A cada vez que o robô ligar: `sh controle_8bitdo.sh`. Botão **Y** dá um soco com o braço esquerdo.
+
 ## Documentação
 
 - [COMO_TESTAR.md](COMO_TESTAR.md): guia de trabalho no robô, do setup aos testes finais. **Comece por aqui.**
@@ -43,7 +47,8 @@ Se aparecer `evdev nao instalado`: `sudo apt-get install python3-evdev`.
 | `robo.py` | YanAPI: caminhada, giro, servos, LED e música |
 | `seguranca.py` | Vigia do braço direito e parada de emergência |
 | `diagnostico.py` | Mede quais movimentos mexem o braço direito |
-| `coreografia.py` | Dança com música |
+| `coreografia.py` | Dança com música e soco |
+| `giro.py` | Cópia temporária do giro sem o braço direito |
 | `sensores.py` | RPi.GPIO: som e PIR |
 | `controle.py` | evdev: controle USB e mapeamento |
 | `teste_controle.py` | Testa e calibra o controle |
