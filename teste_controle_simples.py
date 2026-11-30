@@ -9,6 +9,13 @@ SEGURE o direcional para andar e solte para parar. Ctrl+C encerra.
 Botao Y: soco para o lado. Botao B: jab para a frente (braco esquerdo).
 Botao X: chute (movimento pronto do robo, copiado sem o braco direito).
 
+Braco ESQUERDO, segurando (o botao da esquerda gira num sentido, o da direita
+no oposto):
+    LT / RT   ombro (LeftShoulderFlex: levanta para o lado)
+    LB / RB   cotovelo
+    L3 / R3   rotacao do ombro (LeftShoulderRoll: frente / tras)
+No 8BitDo, programe L4 = L3 e R4 = R3 no proprio controle.
+
 DESCONECTE os fios dos sensores: este teste nao passa pelo diagnostico do
 braco direito. O teste para se o braco direito sair do lugar.
 
@@ -74,6 +81,12 @@ BOTAO_CHUTE = 307        # X no 8BitDo (xpad)
 # primeiro que existir no robo
 CHUTES = ["Football_LKick", "ShootLeft", "Football_RKick", "ShootRight"]
 COPIA_CHUTE = "Chute_semBD"
+# botao -> (servo do braco esquerdo, sentido)
+JUNTAS_BOTOES = {310: ("LeftElbowFlex", -1), 311: ("LeftElbowFlex", 1),      # LB RB
+                 317: ("LeftShoulderRoll", -1), 318: ("LeftShoulderRoll", 1)}  # L3 R3
+# gatilhos sao eixos: ABS_Z (LT) e ABS_RZ (RT)
+JUNTAS_GATILHOS = {2: ("LeftShoulderFlex", -1), 5: ("LeftShoulderFlex", 1)}
+GRAUS_POR_PASSO = 8      # velocidade do braco enquanto segura (a cada 0,2 s)
 
 
 def achar_controle():
@@ -296,8 +309,48 @@ def jab():
         time.sleep(ms / 1000.0)
 
 
+def atualizar_juntas(evento, faixas, juntas):
+    """Guarda em `juntas` os botoes do braco esquerdo que estao segurados."""
+    if evento.type == ecodes.EV_KEY and evento.code in JUNTAS_BOTOES:
+        chave, apertado = JUNTAS_BOTOES[evento.code], evento.value != 0
+    elif (evento.type == ecodes.EV_ABS and evento.code in JUNTAS_GATILHOS
+          and evento.code in faixas):
+        minimo, maximo = faixas[evento.code]
+        chave = JUNTAS_GATILHOS[evento.code]
+        apertado = (evento.value - minimo) > (maximo - minimo) * 0.4
+    else:
+        return
+    if apertado:
+        juntas.add(chave)
+    else:
+        juntas.discard(chave)
+
+
+def mover_juntas(juntas, alvo):
+    """Um passo de cada junta segurada. `alvo` guarda os angulos pedidos."""
+    sentidos = {}
+    for nome, sentido in juntas:
+        sentidos[nome] = sentidos.get(nome, 0) + sentido   # os dois = parado
+    novos = [nome for nome in sentidos if nome not in alvo]
+    if novos:
+        dados = YanAPI.get_servos_angles(novos)["data"]
+        alvo.update((nome, int(dados[nome])) for nome in novos)
+    comando = {}
+    for nome, sentido in sentidos.items():
+        if sentido:
+            alvo[nome] = max(0, min(180, alvo[nome] + sentido * GRAUS_POR_PASSO))
+            comando[nome] = alvo[nome]
+    if comando:
+        print("  " + "  ".join("{}={}".format(n, a)
+                               for n, a in sorted(comando.items())))
+        YanAPI.set_servos_angles(comando, 200)
+        time.sleep(0.2)
+
+
 def conduzir(controle, faixas, inicial, modo_giro, tem_chute):
     apertados = {}      # o que esta sendo segurado
+    juntas = set()      # botoes do braco esquerdo segurados
+    alvo = {}           # angulos pedidos ao braco esquerdo
     andando = None      # comando da caminhada em andamento
     na_marcha = False   # o robo esta no modo de caminhada
     parado_desde = 0
@@ -313,13 +366,24 @@ def conduzir(controle, faixas, inicial, modo_giro, tem_chute):
                     evento.code, golpe)
                 chute = chute or (tem_chute and evento.code == BOTAO_CHUTE)
             atualizar(evento, faixas, apertados)
+            atualizar_juntas(evento, faixas, juntas)
             evento = controle.read_one()
         # o giro tem prioridade sobre a caminhada
         comando = next((c for c in apertados.values() if c in GIRO), None)
         if comando is None or not modo_giro:
             comando = next((c for c in apertados.values() if c in MARCHA), None)
 
-        if chute:
+        if not juntas:
+            alvo.clear()     # na proxima vez, le a posicao atual de novo
+
+        if juntas:
+            # o braco so e movido com o robo fora do modo de caminhada
+            if na_marcha:
+                parar_marcha()
+                sair_da_marcha()
+                andando, na_marcha = None, False
+            mover_juntas(juntas, alvo)
+        elif chute:
             if na_marcha:
                 parar_marcha()
                 sair_da_marcha()

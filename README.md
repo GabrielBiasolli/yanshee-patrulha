@@ -23,7 +23,7 @@ Se aparecer `evdev nao instalado`: `sudo apt-get install python3-evdev`.
 
 ## Controle 8BitDo
 
-A cada vez que o robô ligar: `sh controle_8bitdo.sh`. Com o braço esquerdo, **Y** dá um soco para o lado e **B** um jab para a frente. **X** chuta.
+A cada vez que o robô ligar: `sh controle_8bitdo.sh`. Com o braço esquerdo, **Y** dá um soco para o lado e **B** um jab para a frente. **X** chuta. No `teste_controle_simples.py`, segurando: **LT/RT** ombro, **LB/RB** cotovelo e **L3/R3** rotação do ombro, só do braço esquerdo (programe L4 = L3 e R4 = R3 no controle).
 
 ## Documentação
 
