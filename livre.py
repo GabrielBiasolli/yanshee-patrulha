@@ -42,13 +42,17 @@ def dancar(entrada, dispositivo, musica):
     robo.led_normal()
 
 
-GOLPES = {"soco": coreografia.socar, "jab": coreografia.jab}
+GOLPES = {"soco": coreografia.socar, "jab": coreografia.jab,
+          "chute": robo.chutar}
 
 
 def golpear(nome):
     print("[>] {}".format(nome))
     estado.atualizar(mensagem=nome)
-    GOLPES[nome]()
+    try:
+        GOLPES[nome]()
+    except robo.MovimentoNaoLiberado as erro:
+        print("[!] {}".format(erro))
     estado.atualizar(mensagem="Pronto")
 
 
@@ -193,6 +197,7 @@ def main():
 
         musica = robo.preparar_musica()
         robo.preparar_giro()
+        robo.preparar_chute()
         if somente_controle:
             entrada, dispositivo = abrir_somente_controle()
         else:

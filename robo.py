@@ -84,6 +84,24 @@ def girar(lado, repeat=1, checar=True):
     tocar_movimento(giro.nome_da_copia(lado), repeat=repeat, checar=False)
 
 
+def chutar(checar=True):
+    """Chute: copia de um movimento pronto, sem o braco direito."""
+    if checar:
+        _exigir_liberado("chute")
+    tocar_movimento(giro.nome_do_chute(), checar=False)
+
+
+def preparar_chute():
+    if not liberado("chute"):
+        return
+    try:
+        print("[+] Chute pronto (copia de {}).".format(giro.preparar_chute()))
+    except giro.GiroIndisponivel as erro:
+        print("[!] Chute desativado: {}".format(erro))
+        config.MOVIMENTOS_LIBERADOS = [m for m in config.MOVIMENTOS_LIBERADOS
+                                       if m != "chute"]
+
+
 def preparar_giro():
     """Envia as copias do giro, se ele estiver liberado. Se nao der, tira o
     giro dos liberados: o robo passa a usar so passos."""

@@ -36,6 +36,11 @@ def teste_giro():
     robo.girar("right", 1, checar=False)
 
 
+def teste_chute():
+    giro.preparar_chute()
+    robo.chutar(checar=False)
+
+
 def teste_danca():
     coreografia.dancar(robo.preparar_musica(), duracao=8)
 
@@ -45,6 +50,7 @@ TESTES = [
     ("reset", "reset (posicao padrao)", teste_reset),
     ("passo", "caminhada por passos, frente/lado/re, sem balancar os bracos", teste_passo),
     ("giro", "giro sem o braco direito, para os dois lados", teste_giro),
+    ("chute", "chute sem o braco direito (SEGURE o robo)", teste_chute),
     (None, "danca propria com musica (8 s)", teste_danca),
 ]
 

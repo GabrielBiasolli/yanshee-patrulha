@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Giro sem o braco direito.
+"""Giro e chute sem o braco direito.
 
 O 'turn around' pre-gravado mexe o braco direito. Aqui o giro usa uma COPIA do
 TurnLeft/TurnRight do proprio robo, em que os servos 1, 2 e 3 (braco direito)
@@ -26,6 +26,8 @@ MOVIMENTOS = {"left": ("TurnLeft", "TurnLeft_semBD"),
               "right": ("TurnRight", "TurnRight_semBD")}
 
 _prontos = False
+_chute_pronto = False
+COPIA_CHUTE = "Chute_semBD"
 
 
 class GiroIndisponivel(Exception):
@@ -57,20 +59,45 @@ def _achar(nome):
         nome, config.PASTAS_HTS))
 
 
+def _enviar(original, copia):
+    with open(_achar(original), "rb") as arquivo:
+        dados = sem_braco_direito(arquivo.read())
+    novo = os.path.join(tempfile.mkdtemp(), copia + ".hts")
+    with open(novo, "wb") as arquivo:
+        arquivo.write(dados)
+    YanAPI.delete_motion(copia)   # sobra de uma execucao anterior
+    resposta = YanAPI.upload_motion(novo)
+    if resposta.get("code") != 0:
+        raise GiroIndisponivel("o robo recusou o envio: {}".format(resposta))
+
+
+def preparar_chute():
+    """Envia a copia do primeiro chute de config.CHUTES que funcionar."""
+    global _chute_pronto
+    falhas = []
+    for original in config.CHUTES:
+        try:
+            _enviar(original, COPIA_CHUTE)
+        except (IOError, ValueError, GiroIndisponivel) as erro:
+            falhas.append(str(erro))
+            continue
+        _chute_pronto = True
+        return original
+    raise GiroIndisponivel("nenhum chute disponivel: {}".format(falhas))
+
+
+def nome_do_chute():
+    if not _chute_pronto:
+        raise GiroIndisponivel("a copia do chute nao foi preparada")
+    return COPIA_CHUTE
+
+
 def preparar():
     """Cria e envia as copias. Levanta GiroIndisponivel se algo falhar."""
     global _prontos
     try:
         for original, copia in MOVIMENTOS.values():
-            with open(_achar(original), "rb") as arquivo:
-                dados = sem_braco_direito(arquivo.read())
-            novo = os.path.join(tempfile.mkdtemp(), copia + ".hts")
-            with open(novo, "wb") as arquivo:
-                arquivo.write(dados)
-            YanAPI.delete_motion(copia)   # sobra de uma execucao anterior
-            resposta = YanAPI.upload_motion(novo)
-            if resposta.get("code") != 0:
-                raise GiroIndisponivel("o robo recusou o envio: {}".format(resposta))
+            _enviar(original, copia)
     except (IOError, ValueError) as erro:
         remover()
         raise GiroIndisponivel("nao consegui copiar o giro: {}".format(erro))
@@ -82,9 +109,9 @@ def preparar():
 
 def remover():
     """Apaga as copias do robo."""
-    global _prontos
-    _prontos = False
-    for _, copia in MOVIMENTOS.values():
+    global _prontos, _chute_pronto
+    _prontos = _chute_pronto = False
+    for copia in [c for _, c in MOVIMENTOS.values()] + [COPIA_CHUTE]:
         try:
             YanAPI.delete_motion(copia)
         except Exception as erro:

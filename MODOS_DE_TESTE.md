@@ -20,7 +20,7 @@ Funciona com 8BitDo e controles genéricos ligados por USB (cabo ou receptor). C
 sudo python3 teste_controle.py calibrar
 ```
 
-O programa pede, um por um: cima, baixo, esquerda, direita, o analógico direito para os dois lados, START e os botões de **dançar**, **sair**, **soco** e **jab**. Aperte e solte. No fim ele grava o `controle_mapa.json`.
+O programa pede, um por um: cima, baixo, esquerda, direita, o analógico direito para os dois lados, START e os botões de **dançar**, **sair**, **soco**, **jab** e **chute**. Aperte e solte. No fim ele grava o `controle_mapa.json`.
 
 - **Ctrl+C** cancela sem gravar.
 - O arquivo é específico do controle: ele fica no robô e não vai para o git.
@@ -74,6 +74,7 @@ Sem argumento e sem controle conectado, o programa cai sozinho no `web`.
 | **Girar** | analógico **direito** ← → | Girar | `z` / `c` |
 | **Soco para o lado** (braço esquerdo) | **Y** | SOCO | `f` |
 | **Jab para a frente** (braço esquerdo) | **B** | JAB | `j` |
+| **Chute** (exige `"chute"` liberado) | **X** | CHUTE | `k` |
 | Dançar / parar a dança | A | DANÇAR / PARAR | `m` |
 | Sair | SELECT | SAIR | `q` |
 

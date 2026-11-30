@@ -23,7 +23,7 @@ import sensores
 
 COMANDOS_TRAJETO = ("frente", "tras", "esquerda", "direita", "start",
                     "danca", "sair", "girar_esquerda", "girar_direita",
-                    "soco", "jab")
+                    "soco", "jab", "chute")
 COMANDOS_SENSOR = ("som", "movimento", "parada")
 
 modo_livre = False   # o livre.py muda para True antes de abrir()
@@ -78,6 +78,7 @@ _BOTOES_LIVRE = """<div class="grade">
 <div class="grade" style="grid-template-columns:1fr">
 <button onclick="cmd('soco')">SOCO</button>
 <button onclick="cmd('jab')">JAB</button>
+<button onclick="cmd('chute')">CHUTE</button>
 <button class="start" onclick="cmd('danca')">DAN&Ccedil;AR / PARAR</button>
 </div>
 <button class="parar" onclick="cmd('sair')">SAIR</button>

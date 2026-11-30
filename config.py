@@ -46,6 +46,7 @@ BOTAO_DANCA = 289       # modo livre: dancar
 BOTAO_SAIR = 296        # modo livre: sair
 BOTAO_SOCO = 308        # modo livre: soco para o lado (Y no xpad)
 BOTAO_JAB = 305         # modo livre: jab para a frente (B no xpad)
+BOTAO_CHUTE = 307       # modo livre: chute (X no xpad)
 EIXO_GIRO = 3           # analogico direito, horizontal (8BitDo no xpad)
 
 # --- Tempos ------------------------------------------------------------------
@@ -66,7 +67,7 @@ INTERVALO_LEITURA = 0.02    # s entre leituras dos sensores durante a escuta
 BRACO_DIREITO = ("RightShoulderRoll", "RightShoulderFlex", "RightElbowFlex")
 
 # Valores possiveis: "passo" (caminhada por passos, sem balancar os bracos),
-# "giro" (copia do giro sem o braco direito) e "reset" (posicao padrao).
+# "giro" e "chute" (copias sem o braco direito) e "reset" (posicao padrao).
 MOVIMENTOS_LIBERADOS = []
 
 LIMITE_DESVIO_GRAUS = 5     # tolerancia para o ruido de leitura do servo
@@ -85,6 +86,9 @@ PERIODO_PASSO = 1           # 1 a 5 (ritmo da caminhada)
 REPEAT_GIRO_180 = 6         # repeticoes do giro para ~180 graus: CALIBRE
 PASTAS_HTS = ["/opt/yanshee/lib/move/hts", "/mnt/1xrobot/res/hts",
               "/home/pi/Documents/motions"]
+
+# Chute (botao X): primeiro movimento da lista que existir em PASTAS_HTS.
+CHUTES = ["Football_LKick", "ShootLeft", "Football_RKick", "ShootRight"]
 
 # --- Danca de alerta (coreografia propria: so braco ESQUERDO e cabeca) -------
 DURACAO_DANCA = 20          # s

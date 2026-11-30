@@ -29,6 +29,7 @@ PEDIDOS = (
     ("sair", "botao que vai SAIR (ex.: SELECT)"),
     ("soco", "botao do SOCO para o lado (Y)"),
     ("jab", "botao do JAB para a frente (B)"),
+    ("chute", "botao do CHUTE (X)"),
 )
 
 

@@ -7,6 +7,7 @@
 
 SEGURE o direcional para andar e solte para parar. Ctrl+C encerra.
 Botao Y: soco para o lado. Botao B: jab para a frente (braco esquerdo).
+Botao X: chute (movimento pronto do robo, copiado sem o braco direito).
 
 DESCONECTE os fios dos sensores: este teste nao passa pelo diagnostico do
 braco direito. O teste para se o braco direito sair do lugar.
@@ -69,6 +70,10 @@ BOTOES_DPAD = {544: "frente", 545: "tras", 546: "esquerda", 547: "direita"}
 # Ombro: 90 = repouso, 180 = para a frente. Cotovelo: 15 = esticado.
 BOTAO_JAB = 305          # B no 8BitDo (xpad)
 JAB = [(115, 100, 300), (170, 15, 200), (170, 15, 200), (115, 100, 250)]
+BOTAO_CHUTE = 307        # X no 8BitDo (xpad)
+# primeiro que existir no robo
+CHUTES = ["Football_LKick", "ShootLeft", "Football_RKick", "ShootRight"]
+COPIA_CHUTE = "Chute_semBD"
 
 
 def achar_controle():
@@ -182,6 +187,32 @@ def achar_hts(nome):
     return None
 
 
+def preparar_chute():
+    """Envia a copia do primeiro chute encontrado, sem o braco direito."""
+    for original in CHUTES:
+        caminho = achar_hts(original)
+        if caminho is None:
+            continue
+        try:
+            with open(caminho, "rb") as arquivo:
+                dados = sem_braco_direito(arquivo.read())
+        except (IOError, ValueError) as erro:
+            print("Nao consegui copiar {}: {}".format(caminho, erro))
+            continue
+        novo = os.path.join(tempfile.mkdtemp(), COPIA_CHUTE + ".hts")
+        with open(novo, "wb") as arquivo:
+            arquivo.write(dados)
+        YanAPI.delete_motion(COPIA_CHUTE)
+        resposta = YanAPI.upload_motion(novo)
+        if resposta.get("code") != 0:
+            print("O robo recusou o envio do chute: {}".format(resposta))
+            return False
+        print("Chute pronto (copia de {} sem o braco direito)".format(original))
+        return True
+    print("Nenhum chute encontrado: {}. O botao X fica sem funcao.".format(CHUTES))
+    return False
+
+
 def preparar_giros():
     """Cria e envia as copias dos giros. Devolve True se as duas deram certo."""
     for original, copia in GIRO.values():
@@ -209,7 +240,7 @@ def preparar_giros():
 
 def remover_giros():
     """Apaga as copias: a exclusao do braco vale so durante este teste."""
-    for _, copia in GIRO.values():
+    for copia in [c for _, c in GIRO.values()] + [COPIA_CHUTE]:
         try:
             YanAPI.delete_motion(copia)
         except Exception as erro:
@@ -221,10 +252,10 @@ def braco_mexeu(inicial):
     return desvio if desvio > LIMITE_GRAUS else 0
 
 
-def girar(comando, inicial):
-    """Gira vigiando o braco o tempo todo. Devolve False se ele se mexeu."""
-    resposta = YanAPI.start_play_motion(name=GIRO[comando][1], speed="normal",
-                                        repeat=1)
+def tocar_copia(nome, inicial):
+    """Toca uma copia vigiando o braco o tempo todo. Devolve False se ele se
+    mexeu."""
+    resposta = YanAPI.start_play_motion(name=nome, speed="normal", repeat=1)
     if resposta.get("code") != 0:
         print("  o robo recusou: {}".format(resposta))
         return True
@@ -265,7 +296,7 @@ def jab():
         time.sleep(ms / 1000.0)
 
 
-def conduzir(controle, faixas, inicial, modo_giro):
+def conduzir(controle, faixas, inicial, modo_giro, tem_chute):
     apertados = {}      # o que esta sendo segurado
     andando = None      # comando da caminhada em andamento
     na_marcha = False   # o robo esta no modo de caminhada
@@ -275,10 +306,12 @@ def conduzir(controle, faixas, inicial, modo_giro):
     while True:
         evento = controle.read_one()
         golpe = None
+        chute = False
         while evento is not None:
             if evento.type == ecodes.EV_KEY and evento.value == 1:
                 golpe = {BOTAO_SOCO: socar, BOTAO_JAB: jab}.get(
                     evento.code, golpe)
+                chute = chute or (tem_chute and evento.code == BOTAO_CHUTE)
             atualizar(evento, faixas, apertados)
             evento = controle.read_one()
         # o giro tem prioridade sobre a caminhada
@@ -286,7 +319,15 @@ def conduzir(controle, faixas, inicial, modo_giro):
         if comando is None or not modo_giro:
             comando = next((c for c in apertados.values() if c in MARCHA), None)
 
-        if golpe:
+        if chute:
+            if na_marcha:
+                parar_marcha()
+                sair_da_marcha()
+                andando, na_marcha = None, False
+            print("> chute")
+            if not tocar_copia(COPIA_CHUTE, inicial):
+                return
+        elif golpe:
             # para de andar antes: o soco desloca o peso do robo
             if na_marcha:
                 parar_marcha()
@@ -300,7 +341,7 @@ def conduzir(controle, faixas, inicial, modo_giro):
                 sair_da_marcha()
                 andando, na_marcha = None, False
             print("> {}".format(comando))
-            if not girar(comando, inicial):
+            if not tocar_copia(GIRO[comando][1], inicial):
                 return
         elif comando != andando:
             if andando:
@@ -349,20 +390,21 @@ def main():
         remover_giros()
         print("Giro cancelado.")
         return
+    tem_chute = preparar_chute()
     inicial = angulos_braco()
     print("Pronto. SEGURE o direcional para andar. Ctrl+C encerra.")
 
     try:
-        conduzir(controle, faixas, inicial, modo_giro)
+        conduzir(controle, faixas, inicial, modo_giro, tem_chute)
     except KeyboardInterrupt:
         print("\nEncerrado.")
     finally:
         # tambem vale se o controle desconectar (erro de leitura)
-        if modo_giro:
+        if modo_giro or tem_chute:
             YanAPI.stop_play_motion()
         parar_marcha()
         YanAPI.exit_motion_gait()
-        if modo_giro:
+        if modo_giro or tem_chute:
             remover_giros()
 
 
