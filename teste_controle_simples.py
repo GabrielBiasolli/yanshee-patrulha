@@ -2,13 +2,14 @@
 # -*- coding: utf-8 -*-
 """Teste simples: o controle USB movendo o robo. Arquivo independente.
 
-    sudo python3 teste_controle_simples.py
+    sudo python3 teste_controle_simples.py          # lados = passo lateral
+    sudo python3 teste_controle_simples.py girar    # lados = GIRAR o robo
 
-Direcional: cima = frente, baixo = re, esquerda/direita = passo lateral.
-Ctrl+C encerra.
+SEGURE o direcional para andar e solte para parar. Ctrl+C encerra.
 
 DESCONECTE os fios dos sensores: este teste nao passa pelo diagnostico do
-braco direito. Ele so anda com os bracos parados (wave=False) e para se o
+braco direito. A caminhada usa os bracos parados (wave=False). O giro e um
+movimento pre-gravado da UBTECH e PODE mexer os bracos. O teste para se o
 braco direito sair do lugar.
 
 Python 3.5. Textos sem acento de proposito.
@@ -24,18 +25,21 @@ except ImportError:
 
 import YanAPI
 
-VELOCIDADE = 2   # 1 a 5
-PASSOS = 2       # passos por toque
+VELOCIDADE_FRENTE = 4    # 1 a 5 (se tropecar, use 3)
+VELOCIDADE_LATERAL = 5   # 1 a 5
+PASSOS_MAXIMOS = 20      # por vez; limita a caminhada se o programa morrer
+DESCANSO = 3.0           # s parado ate sair do modo de caminhada
 LIMITE_GRAUS = 5
 BRACO_DIREITO = ["RightShoulderRoll", "RightShoulderFlex", "RightElbowFlex"]
 
 # direcao -> (velocidade para frente, velocidade lateral)
-MOVIMENTOS = {
-    "frente": (VELOCIDADE, 0),
-    "tras": (-VELOCIDADE, 0),
-    "esquerda": (0, VELOCIDADE),
-    "direita": (0, -VELOCIDADE),
+MARCHA = {
+    "frente": (VELOCIDADE_FRENTE, 0),
+    "tras": (-VELOCIDADE_FRENTE, 0),
+    "esquerda": (0, VELOCIDADE_LATERAL),
+    "direita": (0, -VELOCIDADE_LATERAL),
 }
+GIRO = {"esquerda": "left", "direita": "right"}
 
 # Direcional enviado como botoes (BTN_DPAD_*), usado por alguns controles.
 BOTOES_DPAD = {544: "frente", 545: "tras", 546: "esquerda", 547: "direita"}
@@ -50,22 +54,30 @@ def achar_controle():
     sys.exit("Nenhum controle USB encontrado. Rodou com sudo? Esta conectado?")
 
 
-def direcao(evento, faixas):
-    """Traduz um evento do controle em frente/tras/esquerda/direita ou None."""
-    if evento.type == ecodes.EV_KEY and evento.value == 1:
-        return BOTOES_DPAD.get(evento.code)
-    if evento.type != ecodes.EV_ABS:
-        return None
-    # 0/1 = eixo analogico principal; 16/17 = HAT
-    if evento.code not in (0, 1, 16, 17) or evento.code not in faixas:
-        return None
-    minimo, maximo = faixas[evento.code]
-    posicao = (evento.value - (minimo + maximo) / 2.0) / ((maximo - minimo) / 2.0)
-    if abs(posicao) < 0.6:
-        return None
-    if evento.code in (1, 17):
-        return "frente" if posicao < 0 else "tras"
-    return "esquerda" if posicao < 0 else "direita"
+def atualizar(evento, faixas, apertados):
+    """Guarda em `apertados` o que esta sendo segurado no direcional."""
+    if evento.type == ecodes.EV_KEY and evento.code in BOTOES_DPAD:
+        chave = ("botao", evento.code)
+        sentido = BOTOES_DPAD[evento.code] if evento.value else None
+    elif (evento.type == ecodes.EV_ABS and evento.code in (0, 1, 16, 17)
+          and evento.code in faixas):
+        # 0/1 = eixo analogico principal; 16/17 = HAT
+        chave = ("eixo", evento.code)
+        minimo, maximo = faixas[evento.code]
+        posicao = ((evento.value - (minimo + maximo) / 2.0)
+                   / ((maximo - minimo) / 2.0))
+        if abs(posicao) < 0.6:
+            sentido = None
+        elif evento.code in (1, 17):
+            sentido = "frente" if posicao < 0 else "tras"
+        else:
+            sentido = "esquerda" if posicao < 0 else "direita"
+    else:
+        return
+    if sentido:
+        apertados[chave] = sentido
+    else:
+        apertados.pop(chave, None)
 
 
 def angulos_braco():
@@ -73,71 +85,125 @@ def angulos_braco():
     return [int(dados[nome]) for nome in BRACO_DIREITO]
 
 
-def esperar_marcha(status_finais, limite):
-    """Consulta o estado da caminhada ate chegar num dos status ou estourar o
-    tempo. Nunca trava (a espera da YanAPI nao tem limite)."""
+def estado_marcha():
+    return YanAPI.get_motion_gait_state().get("data", {}).get("status")
+
+
+def esperar(condicao, limite):
+    """Espera com limite de tempo (a espera da YanAPI nao tem limite)."""
     fim = time.time() + limite
     while time.time() < fim:
-        status = YanAPI.get_motion_gait_state().get("data", {}).get("status")
-        if status in status_finais:
+        if condicao():
             return
         time.sleep(0.2)
     print("  (sem confirmacao do robo em {} s; seguindo)".format(limite))
 
 
-def andar(frente, lado):
-    resposta = YanAPI.control_motion_gait(speed_v=frente, speed_h=lado,
-                                          steps=PASSOS, period=1, wave=False)
+def comecar_marcha(comando):
+    frente, lado = MARCHA[comando]
+    resposta = YanAPI.control_motion_gait(
+        speed_v=frente, speed_h=lado, steps=PASSOS_MAXIMOS, period=1,
+        wave=False)
+    if resposta.get("code") != 0:
+        print("  o robo recusou: {}".format(resposta))
+
+
+def parar_marcha():
+    YanAPI.control_motion_gait(period=0)
+
+
+def sair_da_marcha():
+    YanAPI.exit_motion_gait()
+    esperar(lambda: estado_marcha() in (7, 8), 8)
+
+
+def girar(comando):
+    resposta = YanAPI.start_play_motion(name="turn around",
+                                        direction=GIRO[comando],
+                                        speed="normal", repeat=1)
     if resposta.get("code") != 0:
         print("  o robo recusou: {}".format(resposta))
         return
-    time.sleep(1)                          # tempo para comecar
-    esperar_marcha((3, 4, 5, 7, 8), 8)     # terminou os passos
-    YanAPI.exit_motion_gait()
-    esperar_marcha((7, 8), 8)              # saiu do modo de caminhada
-    print("  pronto, pode apertar de novo")
+    time.sleep(1)   # tempo para comecar
+    esperar(lambda: YanAPI.get_current_motion_play_state()
+            .get("data", {}).get("status") != "run", 10)
+
+
+def conduzir(controle, faixas, modo_giro, inicial):
+    apertados = {}      # o que esta sendo segurado
+    andando = None      # comando da caminhada em andamento
+    na_marcha = False   # o robo esta no modo de caminhada
+    parado_desde = 0
+    inicio = 0
+
+    while True:
+        evento = controle.read_one()
+        while evento is not None:
+            atualizar(evento, faixas, apertados)
+            evento = controle.read_one()
+        comando = list(apertados.values())[0] if apertados else None
+
+        if modo_giro and comando in GIRO:
+            if na_marcha:
+                parar_marcha()
+                sair_da_marcha()
+                andando, na_marcha = None, False
+            print("> girando {}".format(comando))
+            girar(comando)
+        elif comando != andando:
+            if andando:
+                parar_marcha()
+                time.sleep(0.5)
+                print("> parou")
+                parado_desde = time.time()
+            if comando:
+                print("> {}".format(comando))
+                comecar_marcha(comando)
+                na_marcha = True
+                inicio = time.time()
+            andando = comando
+        elif andando and time.time() - inicio > 1.5:
+            # acabaram os passos e o direcional continua apertado: recomeca
+            if estado_marcha() in (3, 5, 8):
+                comecar_marcha(andando)
+                inicio = time.time()
+        elif na_marcha and not andando and time.time() - parado_desde > DESCANSO:
+            sair_da_marcha()
+            na_marcha = False
+
+        desvio = max(abs(a - b) for a, b in zip(angulos_braco(), inicial))
+        if desvio > LIMITE_GRAUS:
+            print("PARANDO: o braco direito mexeu {} graus.".format(desvio))
+            return
+        time.sleep(0.05)
 
 
 def main():
+    modo_giro = sys.argv[1:2] == ["girar"]
     controle = achar_controle()
     print("Controle encontrado: {}".format(controle.name))
     faixas = dict((codigo, (info.min, info.max)) for codigo, info
                   in controle.capabilities().get(ecodes.EV_ABS, []))
 
     print("O robo vai ANDAR. Deixe-o de pe, no chao, com espaco em volta.")
+    if modo_giro:
+        print("Modo GIRAR: o movimento de giro PODE mexer o braco direito.")
     if input("Fios dos sensores DESCONECTADOS? Digite SIM: ").strip().upper() != "SIM":
         return
 
     YanAPI.yan_api_init("127.0.0.1")
     YanAPI.set_robot_fall_management_state(False)  # levantar sozinho usa os bracos
     inicial = angulos_braco()
-    print("Pronto. Use o direcional. Ctrl+C encerra.")
+    print("Pronto. SEGURE o direcional para andar. Ctrl+C encerra.")
 
     try:
-        while True:
-            # joga fora o que foi apertado durante o movimento anterior
-            while controle.read_one() is not None:
-                pass
-            for evento in controle.read_loop():
-                if evento.type in (ecodes.EV_KEY, ecodes.EV_ABS):
-                    print("  recebido: tipo {} codigo {} valor {}".format(
-                        evento.type, evento.code, evento.value))
-                comando = direcao(evento, faixas)
-                if comando:
-                    break
-
-            print("> {}".format(comando))
-            frente, lado = MOVIMENTOS[comando]
-            andar(frente, lado)
-
-            desvio = max(abs(a - b) for a, b in zip(angulos_braco(), inicial))
-            if desvio > LIMITE_GRAUS:
-                print("PARANDO: o braco direito mexeu {} graus.".format(desvio))
-                return
+        conduzir(controle, faixas, modo_giro, inicial)
     except KeyboardInterrupt:
         print("\nEncerrado.")
     finally:
-        YanAPI.control_motion_gait(period=0)   # para a caminhada
+        # tambem vale se o controle desconectar (erro de leitura)
+        YanAPI.stop_play_motion()
+        parar_marcha()
         YanAPI.exit_motion_gait()
 
 
