@@ -43,7 +43,7 @@ except ImportError:
 
 import YanAPI
 
-VELOCIDADE_FRENTE = 4    # 1 a 5 (se tropecar, use 3)
+VELOCIDADE_FRENTE = 5    # 1 a 5 (se tropecar, use 4 ou 3)
 VELOCIDADE_LATERAL = 5   # 1 a 5
 PASSOS_MAXIMOS = 20      # por vez; limita a caminhada se o programa morrer
 DESCANSO = 3.0           # s parado ate sair do modo de caminhada
@@ -55,6 +55,7 @@ SENTIDO_COTOVELO = 1
 # (ombro, cotovelo, ms): graus a partir da pose em que o braco esta
 SOCO = [(30, 60, 400), (90, 0, 200), (90, 0, 300), (0, 0, 600)]
 EIXO_GIRO = 3            # analogico direito, horizontal (ABS_RX no xpad)
+VELOCIDADE_GIRO = "fast"  # "slow", "normal", "fast" ou "very fast"
 BRACO_DIREITO = ["RightShoulderRoll", "RightShoulderFlex", "RightElbowFlex"]
 
 # direcao -> (velocidade para frente, velocidade lateral)
@@ -88,7 +89,7 @@ JUNTAS_BOTOES = {310: ("LeftElbowFlex", -1), 311: ("LeftElbowFlex", 1),      # L
                  317: ("LeftShoulderRoll", -1), 318: ("LeftShoulderRoll", 1)}  # L3 R3
 # gatilhos sao eixos: ABS_Z (LT) e ABS_RZ (RT)
 JUNTAS_GATILHOS = {2: ("LeftShoulderFlex", -1), 5: ("LeftShoulderFlex", 1)}
-GRAUS_POR_PASSO = 8      # velocidade do braco enquanto segura (a cada 0,2 s)
+GRAUS_POR_PASSO = 15     # velocidade do braco enquanto segura
 BOTAO_AGACHAR = 304      # A no 8BitDo (xpad)
 # primeiro que existir no robo
 AGACHAMENTOS = ["Crouch", "crouch", "EnterEnergySavingSquat"]
@@ -275,10 +276,10 @@ def braco_mexeu(inicial):
     return desvio if desvio > LIMITE_GRAUS else 0
 
 
-def tocar_copia(nome, inicial):
+def tocar_copia(nome, inicial, velocidade="normal"):
     """Toca uma copia vigiando o braco o tempo todo. Devolve False se ele se
     mexeu."""
-    resposta = YanAPI.start_play_motion(name=nome, speed="normal", repeat=1)
+    resposta = YanAPI.start_play_motion(name=nome, speed=velocidade, repeat=1)
     if resposta.get("code") != 0:
         print("  o robo recusou: {}".format(resposta))
         return True
@@ -354,7 +355,7 @@ def mover_juntas(juntas, alvo):
         print("  " + "  ".join("{}={}".format(n, a)
                                for n, a in sorted(comando.items())))
         YanAPI.set_servos_angles(comando, 200)
-        time.sleep(0.2)
+        time.sleep(0.1)
 
 
 def levantar(postura):
@@ -445,7 +446,7 @@ def conduzir(controle, faixas, inicial, modo_giro, tem_chute, tem_agachar,
                 sair_da_marcha()
                 andando, na_marcha = None, False
             print("> {}".format(comando))
-            if not tocar_copia(GIRO[comando][1], inicial):
+            if not tocar_copia(GIRO[comando][1], inicial, VELOCIDADE_GIRO):
                 return
         elif comando != andando:
             if andando:
