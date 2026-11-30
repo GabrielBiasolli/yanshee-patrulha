@@ -2,16 +2,14 @@
 # -*- coding: utf-8 -*-
 """Teste simples: o controle USB movendo o robo. Arquivo independente.
 
-    sudo python3 teste_controle_simples.py          # lados = passo lateral
-    sudo python3 teste_controle_simples.py girar    # lados = GIRAR o robo
+    sudo python3 teste_controle_simples.py
 
 SEGURE o direcional para andar e solte para parar. Ctrl+C encerra.
-Analogico DIREITO para os lados: so gira o robo.
 
 DESCONECTE os fios dos sensores: este teste nao passa pelo diagnostico do
-braco direito. A caminhada usa os bracos parados (wave=False). O giro e um
-movimento pre-gravado da UBTECH e PODE mexer os bracos. O teste para se o
-braco direito sair do lugar.
+braco direito. So usa a caminhada com os bracos parados (wave=False): nenhum
+movimento pre-gravado. NAO ha giro, porque o 'turn around' mexe o braco
+direito. O teste para se o braco direito sair do lugar.
 
 Python 3.5. Textos sem acento de proposito.
 """
@@ -31,7 +29,6 @@ VELOCIDADE_LATERAL = 5   # 1 a 5
 PASSOS_MAXIMOS = 20      # por vez; limita a caminhada se o programa morrer
 DESCANSO = 3.0           # s parado ate sair do modo de caminhada
 LIMITE_GRAUS = 5
-EIXO_GIRO = 3            # analogico direito, horizontal (ABS_RX no xpad)
 BRACO_DIREITO = ["RightShoulderRoll", "RightShoulderFlex", "RightElbowFlex"]
 
 # direcao -> (velocidade para frente, velocidade lateral)
@@ -41,7 +38,6 @@ MARCHA = {
     "esquerda": (0, VELOCIDADE_LATERAL),
     "direita": (0, -VELOCIDADE_LATERAL),
 }
-GIRO = {"girar_esquerda": "left", "girar_direita": "right"}
 
 # Direcional enviado como botoes (BTN_DPAD_*), usado por alguns controles.
 BOTOES_DPAD = {544: "frente", 545: "tras", 546: "esquerda", 547: "direita"}
@@ -74,16 +70,6 @@ def atualizar(evento, faixas, apertados):
             sentido = "frente" if posicao < 0 else "tras"
         else:
             sentido = "esquerda" if posicao < 0 else "direita"
-    elif (evento.type == ecodes.EV_ABS and evento.code == EIXO_GIRO
-          and evento.code in faixas):
-        chave = ("eixo", evento.code)
-        minimo, maximo = faixas[evento.code]
-        posicao = ((evento.value - (minimo + maximo) / 2.0)
-                   / ((maximo - minimo) / 2.0))
-        if abs(posicao) < 0.6:
-            sentido = None
-        else:
-            sentido = "girar_esquerda" if posicao < 0 else "girar_direita"
     else:
         return
     if sentido:
@@ -129,19 +115,7 @@ def sair_da_marcha():
     esperar(lambda: estado_marcha() in (7, 8), 8)
 
 
-def girar(comando):
-    resposta = YanAPI.start_play_motion(name="turn around",
-                                        direction=GIRO[comando],
-                                        speed="normal", repeat=1)
-    if resposta.get("code") != 0:
-        print("  o robo recusou: {}".format(resposta))
-        return
-    time.sleep(1)   # tempo para comecar
-    esperar(lambda: YanAPI.get_current_motion_play_state()
-            .get("data", {}).get("status") != "run", 10)
-
-
-def conduzir(controle, faixas, modo_giro, inicial):
+def conduzir(controle, faixas, inicial):
     apertados = {}      # o que esta sendo segurado
     andando = None      # comando da caminhada em andamento
     na_marcha = False   # o robo esta no modo de caminhada
@@ -153,21 +127,9 @@ def conduzir(controle, faixas, modo_giro, inicial):
         while evento is not None:
             atualizar(evento, faixas, apertados)
             evento = controle.read_one()
-        # o giro tem prioridade sobre a caminhada
-        comando = next((c for c in apertados.values() if c in GIRO), None)
-        if comando is None and apertados:
-            comando = list(apertados.values())[0]
-            if modo_giro and "girar_" + comando in GIRO:
-                comando = "girar_" + comando
+        comando = list(apertados.values())[0] if apertados else None
 
-        if comando in GIRO:
-            if na_marcha:
-                parar_marcha()
-                sair_da_marcha()
-                andando, na_marcha = None, False
-            print("> {}".format(comando))
-            girar(comando)
-        elif comando != andando:
+        if comando != andando:
             if andando:
                 parar_marcha()
                 time.sleep(0.5)
@@ -196,16 +158,12 @@ def conduzir(controle, faixas, modo_giro, inicial):
 
 
 def main():
-    modo_giro = sys.argv[1:2] == ["girar"]
     controle = achar_controle()
     print("Controle encontrado: {}".format(controle.name))
     faixas = dict((codigo, (info.min, info.max)) for codigo, info
                   in controle.capabilities().get(ecodes.EV_ABS, []))
 
     print("O robo vai ANDAR. Deixe-o de pe, no chao, com espaco em volta.")
-    if modo_giro:
-        print("Modo GIRAR: o direcional para os lados tambem gira.")
-    print("O giro (analogico direito) PODE mexer o braco direito.")
     if input("Fios dos sensores DESCONECTADOS? Digite SIM: ").strip().upper() != "SIM":
         return
 
@@ -215,12 +173,11 @@ def main():
     print("Pronto. SEGURE o direcional para andar. Ctrl+C encerra.")
 
     try:
-        conduzir(controle, faixas, modo_giro, inicial)
+        conduzir(controle, faixas, inicial)
     except KeyboardInterrupt:
         print("\nEncerrado.")
     finally:
         # tambem vale se o controle desconectar (erro de leitura)
-        YanAPI.stop_play_motion()
         parar_marcha()
         YanAPI.exit_motion_gait()
 
