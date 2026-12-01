@@ -86,8 +86,11 @@ def patrulhar(trajeto):
         for acao in sentido + fim_do_percurso:
             estado.atualizar(fase="Patrulha", trajeto=list(sentido),
                              mensagem="Percurso {}: {}".format(percurso, acao))
+            placa.normal("PATRULHA")
             robo.executar_passo(acao)
-            estado.atualizar(mensagem="Percurso {}: escutando".format(percurso))
+            placa.normal("OLHANDO")
+            estado.atualizar(mensagem="Percurso {}: observando".format(percurso))
+            print("    observando...")
             sensor = sensores.escutar_anormalidade()
             if sensor:
                 return sensor

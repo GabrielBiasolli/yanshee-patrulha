@@ -9,6 +9,8 @@ Patrulha Yanshee - ponto de entrada.
   robo.py        YanAPI: caminhada, giro, servos, LED e musica
   giro.py        copia temporaria do giro sem o braco direito
   placa.py       LED RGB e display da placa de expansao
+  camera.py      deteccao de rosto pela camera
+  parada.py      botoes de parada da patrulha
   coreografia.py danca propria com musica (so braco esquerdo e cabeca)
   sensores.py    RPi.GPIO: som e PIR com anti-falso positivo
   controle.py    evdev: leitura do controle USB (8BitDo ou generico)
@@ -33,6 +35,7 @@ import sys
 
 import config
 import giro
+import parada
 import patrulha
 import placa
 import robo
@@ -96,6 +99,7 @@ def main():
     entrada = None
     dispositivo = None
     vigia = None
+    botao = None
     try:
         entrada = escolher_entrada()
         robo.iniciar()
@@ -124,6 +128,11 @@ def main():
             entrada, dispositivo = abrir_entrada(entrada)
             trajeto = patrulha.gravar_trajeto(entrada, dispositivo)
 
+        # a partir daqui, os botoes de parada valem a qualquer momento
+        tem_controle = hasattr(entrada, "ler_estado")
+        botao = parada.Botao(entrada if tem_controle else None, dispositivo)
+        print("[+] Para PARAR: {}".format(botao.fontes()))
+        botao.start()
         sensor = patrulha.patrulhar(trajeto)
         if sensor == "parada":
             print("\n[!] Patrulha parada pela pagina.")
@@ -139,9 +148,14 @@ def main():
             print("[!] Programa parado pelo vigia. O robo NAO foi resetado.")
             print("    Motivo: {}".format(seguranca.violado()))
         else:
-            print("\n[!] Interrompido pelo usuario.")
+            if parada.pedida():
+                print("[!] Patrulha parada pelo {}.".format(parada.pedida()))
+            else:
+                print("\n[!] Interrompido pelo usuario.")
             try:
                 seguranca.parada_de_emergencia()
+                if robo.liberado("passo"):
+                    robo.sair_da_caminhada()   # sai da pose agachada
                 robo.postura_padrao()
                 robo.led_normal()
             except Exception as erro:
@@ -157,6 +171,8 @@ def main():
         raise
 
     finally:
+        if botao is not None:
+            botao.parar()
         if vigia is not None:
             vigia.parar()
             giro.remover()

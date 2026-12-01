@@ -24,6 +24,15 @@ Todo ajuste é feito no computador e enviado ao GitHub; no robô, só `git pull`
 
 ---
 
+## Detecção, parada e giro
+
+1. `sudo python3 testar_deteccao.py`: confira `rostos=1` ficando de frente, a uns passos. O robô é baixo: quem está muito perto fica fora do quadro.
+2. `sudo python3 calibrar_giro.py`: teste números de repetições até dar 90°, para cada lado.
+3. Na patrulha, o rosto só conta enquanto o display mostra `OLHANDO`.
+4. Parar: KEY1/KEY2 da placa, START/SELECT do controle ou Ctrl+C.
+
+---
+
 ## Regras que valem sempre
 
 1. **O braço direito nunca pode se mexer.** Os fios dos sensores passam por ele.

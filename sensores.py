@@ -5,6 +5,7 @@ import time
 
 import RPi.GPIO as GPIO
 
+import camera
 import config
 
 # Disparo vindo da pagina do celular (modo web): "som", "movimento" ou "parada".
@@ -36,7 +37,8 @@ def configurar():
 def escutar_anormalidade(duracao=None):
     """Fica parado `duracao` segundos vigiando os sensores.
 
-    Retorna "som", "movimento", "parada" (botao PARAR da pagina) ou None.
+    Retorna "rosto", "som", "movimento", "parada" (botao PARAR da pagina)
+    ou None.
     Anti-falso positivo: os eventos que aconteceram enquanto o robo andava
     (barulho dos servos, o PIR "vendo" a cena mudar) sao descartados, e so
     conta o que comecar durante a pausa. Disparos manuais da pagina nao sao
@@ -50,7 +52,19 @@ def escutar_anormalidade(duracao=None):
     GPIO.event_detected(config.PINO_SOM)   # ler a flag tambem a zera
     GPIO.event_detected(config.PINO_PIR)
 
-    fim = time.time() + duracao
+    if config.USAR_CAMERA:
+        camera.iniciar()
+    try:
+        return _observar(time.time() + duracao)
+    finally:
+        if config.USAR_CAMERA:
+            camera.parar()
+
+
+def _observar(fim):
+    global _disparo_manual
+    vistos = 0
+    proxima_foto = 0
     while time.time() < fim:
         if _disparo_manual is not None:
             tipo, _disparo_manual = _disparo_manual, None
@@ -59,6 +73,11 @@ def escutar_anormalidade(duracao=None):
             return "som"
         if GPIO.event_detected(config.PINO_PIR):
             return "movimento"
+        if config.USAR_CAMERA and time.time() >= proxima_foto:
+            proxima_foto = time.time() + 0.3
+            vistos = vistos + 1 if camera.rostos() > 0 else 0
+            if vistos >= config.LEITURAS_ROSTO:
+                return "rosto"
         time.sleep(config.INTERVALO_LEITURA)
     return None
 

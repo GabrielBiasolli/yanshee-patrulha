@@ -2,6 +2,7 @@
 """Acoes do Yanshee via YanAPI, todas passando pelas travas de seguranca
 do braco direito (veja seguranca.py e config.py)."""
 
+import json
 import os
 import time
 
@@ -103,6 +104,27 @@ def preparar_chute():
                                        if m != "chute"]
 
 
+# --- Calibracao do giro (gravada no proprio robo) -----------------------------------
+
+ARQUIVO_CALIBRACAO = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                  "calibracao.json")
+
+
+def salvar_calibracao_giro(valores):
+    with open(ARQUIVO_CALIBRACAO, "w") as arquivo:
+        json.dump(valores, arquivo)
+
+
+def repeticoes_90(lado):
+    """Repeticoes do giro que dao 90 graus ("left" ou "right")."""
+    try:
+        with open(ARQUIVO_CALIBRACAO) as arquivo:
+            return int(json.load(arquivo)[lado])
+    except (IOError, ValueError, KeyError, TypeError):
+        print("[!] Giro NAO calibrado: rode sudo python3 calibrar_giro.py")
+        return config.GIRO_90_PADRAO
+
+
 def preparar_giro():
     """Envia as copias do giro, se ele estiver liberado. Se nao der, tira o
     giro dos liberados: o robo passa a usar so passos."""
@@ -186,11 +208,11 @@ def executar_passo(acao):
     if acao in ("frente", "tras", "esquerda", "direita"):
         andar(*velocidades(acao))
     elif acao == "girar_esquerda":
-        girar("left")
+        girar("left", repeticoes_90("left"))
     elif acao == "girar_direita":
-        girar("right")
+        girar("right", repeticoes_90("right"))
     elif acao == "giro_180":
-        girar("left", config.REPEAT_GIRO_180)
+        girar("left", 2 * repeticoes_90("left"))
     else:
         raise ValueError("acao desconhecida: {}".format(acao))
 

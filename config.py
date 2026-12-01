@@ -50,9 +50,13 @@ BOTAO_CHUTE = 307       # modo livre: chute (X no xpad)
 EIXO_GIRO = 3           # analogico direito, horizontal (8BitDo no xpad)
 
 # --- Tempos ------------------------------------------------------------------
-TEMPO_ESCUTA = 1.5          # s parado ouvindo os sensores a cada passo
-TEMPO_ESTABILIZACAO = 0.3   # s de espera apos o passo para os servos assentarem
+TEMPO_ESCUTA = 4.0          # s parado observando a cada passo
+TEMPO_ESTABILIZACAO = 1.0   # s de espera apos o passo, para o robo parar de balancar
 INTERVALO_LEITURA = 0.02    # s entre leituras dos sensores durante a escuta
+
+# --- Deteccao ----------------------------------------------------------------
+USAR_CAMERA = True          # rosto visto pela camera do robo
+LEITURAS_ROSTO = 2          # leituras seguidas com rosto para valer o alerta
 
 # --- SEGURANCA DO BRACO DIREITO ---------------------------------------------
 # O braco direito NUNCA pode se mexer (os fios dos sensores passam por ali).
@@ -76,8 +80,8 @@ LIMITE_DESVIO_GRAUS = 5     # tolerancia para o ruido de leitura do servo
 INTERVALO_VIGIA = 0.1       # s entre leituras do braco direito
 
 # --- Caminhada (YanAPI.sync_do_motion_gait, sempre com wave=False) ---------------
-VELOCIDADE_FRENTE = 4       # 1 a 5; se tropecar, use 3
-VELOCIDADE_LATERAL = 5      # 1 a 5; se o passo lateral sair invertido, use -3
+VELOCIDADE_FRENTE = 2       # 1 a 5
+VELOCIDADE_LATERAL = 3      # 1 a 5; se o passo lateral sair invertido, use -3
 PASSOS_POR_COMANDO = 4      # passos por toque (patrulha e gravacao)
 PASSOS_MAXIMOS = 20         # modo livre, segurando: limite por vez
 DESCANSO_MARCHA = 3.0       # s parado ate sair do modo de caminhada
@@ -85,7 +89,8 @@ PERIODO_PASSO = 1           # 1 a 5 (ritmo da caminhada)
 
 # Giro: so e usado se "giro" estiver em MOVIMENTOS_LIBERADOS (analogico
 # direito, ou botoes de girar). Sem ele, a volta da patrulha e feita de re.
-REPEAT_GIRO_180 = 6         # repeticoes do giro para ~180 graus: CALIBRE
+GIRO_90_PADRAO = 2          # repeticoes por giro SEM calibracao
+# CALIBRE no robo (grava sozinho): sudo python3 calibrar_giro.py
 PASTAS_HTS = ["/opt/yanshee/lib/move/hts", "/mnt/1xrobot/res/hts",
               "/home/pi/Documents/motions"]
 
@@ -123,6 +128,7 @@ PLACA_EXPANSAO = True        # False se o robo estiver sem a placa
 PLACA_LED_R = 6              # numeracao BCM
 PLACA_LED_G = 13
 PLACA_LED_B = 16
+PLACA_TECLAS = (5, 4)        # KEY1 e KEY2: param a patrulha
 PLACA_OLED_ENDERECO = 0x3C   # confira com: sudo i2cdetect -y 1
 PLACA_OLED_MODELO = "SSD1306"   # ou "SH1106" se a imagem sair errada
 

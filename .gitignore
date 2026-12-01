@@ -1,5 +1,6 @@
 __pycache__/
 controle_mapa.json
+calibracao.json
 *.pyc
 .env
 .vscode/

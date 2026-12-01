@@ -38,6 +38,17 @@ sudo python3 main.py            # controle USB
 sudo python3 main.py web        # celular, com botões que simulam os sensores
 ```
 
+## Detecção, parada e calibração
+
+```bash
+sudo python3 testar_deteccao.py   # o que a camera e os sensores veem (nao mexe o robo)
+sudo python3 calibrar_giro.py     # uma vez: ajusta o giro de 90 graus
+sudo python3 main.py
+```
+
+- **Detecta:** rosto pela câmera (e som/PIR, se ligados). Só nas pausas, quando o display mostra `OLHANDO`.
+- **Para a patrulha:** KEY1/KEY2 da placa, START/SELECT do controle ou Ctrl+C.
+
 ## Documentação
 
 - [COMO_TESTAR.md](COMO_TESTAR.md): guia de trabalho no robô, do setup aos testes finais. **Comece por aqui.**
