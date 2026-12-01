@@ -51,17 +51,19 @@ def gravar_trajeto(entrada, dispositivo):
 
 
 def inverter_trajeto(trajeto, com_giro):
-    """Caminho de volta: ordem invertida, com esquerda e direita trocadas.
+    """Caminho de volta, sempre na ordem invertida. Os giros trocam de lado.
 
     com_giro=True: o robo girou 180 graus, entao continua andando de frente.
-    com_giro=False: o robo nao gira (giro nao liberado), entao desfaz cada
-    passo: frente vira tras e o passo lateral vai para o outro lado.
+    O passo lateral fica IGUAL: virado ao contrario, a esquerda do robo ja
+    aponta para o lado oposto do da ida.
+    com_giro=False: o robo nao virou, entao desfaz cada passo: frente vira
+    tras e o passo lateral vai para o outro lado.
     """
-    troca = {"esquerda": "direita", "direita": "esquerda",
-             "girar_esquerda": "girar_direita",
+    troca = {"girar_esquerda": "girar_direita",
              "girar_direita": "girar_esquerda"}
     if not com_giro:
-        troca.update({"frente": "tras", "tras": "frente"})
+        troca.update({"frente": "tras", "tras": "frente",
+                      "esquerda": "direita", "direita": "esquerda"})
     return [troca.get(acao, acao) for acao in reversed(trajeto)]
 
 
