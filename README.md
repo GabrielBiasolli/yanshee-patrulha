@@ -3,7 +3,7 @@
 Patrulha autônoma para o robô humanoide **UBTECH Yanshee** (Raspberry Pi 3B, Python 3.5).
 
 1. **Gravação (teach-in):** o usuário guia o robô com um controle USB (8BitDo ou genérico): frente, esquerda, direita. Cada passo é executado e gravado. START encerra.
-2. **Patrulha:** o robô percorre o trajeto em ida e volta. Com o giro liberado, vira 180° no fim; sem ele, volta de ré.
+2. **Patrulha:** do fim do trajeto, o robô vira 180° e volta ao início; lá vira de novo e refaz a gravação, repetindo. Sem o giro liberado, vai e volta sem virar (de ré).
 3. **Detecção:** a cada passo, o robô para e escuta um sensor de som e um PIR. O que os sensores captam enquanto ele anda é descartado, para que o barulho dos servos não dispare alarme.
 4. **Reação:** ao detectar som alto ou movimento, pisca o LED vermelho, dança uma coreografia própria com música e encerra.
 
