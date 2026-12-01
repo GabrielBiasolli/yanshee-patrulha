@@ -37,7 +37,7 @@ def configurar():
 def escutar_anormalidade(duracao=None):
     """Fica parado `duracao` segundos vigiando os sensores.
 
-    Retorna "rosto", "som", "movimento", "parada" (botao PARAR da pagina)
+    Retorna "cartao", "som", "movimento", "parada" (botao PARAR da pagina)
     ou None.
     Anti-falso positivo: os eventos que aconteceram enquanto o robo andava
     (barulho dos servos, o PIR "vendo" a cena mudar) sao descartados, e so
@@ -52,19 +52,12 @@ def escutar_anormalidade(duracao=None):
     GPIO.event_detected(config.PINO_SOM)   # ler a flag tambem a zera
     GPIO.event_detected(config.PINO_PIR)
 
-    if config.USAR_CAMERA:
-        camera.iniciar()
-    try:
-        return _observar(time.time() + duracao)
-    finally:
-        if config.USAR_CAMERA:
-            camera.parar()
+    return _observar(time.time() + duracao)
 
 
 def _observar(fim):
     global _disparo_manual
     vistos = 0
-    proxima_foto = 0
     while time.time() < fim:
         if _disparo_manual is not None:
             tipo, _disparo_manual = _disparo_manual, None
@@ -73,11 +66,11 @@ def _observar(fim):
             return "som"
         if GPIO.event_detected(config.PINO_PIR):
             return "movimento"
-        if config.USAR_CAMERA and time.time() >= proxima_foto:
-            proxima_foto = time.time() + 0.3
-            vistos = vistos + 1 if camera.rostos() > 0 else 0
-            if vistos >= config.LEITURAS_ROSTO:
-                return "rosto"
+        if config.USAR_CAMERA:
+            # cada leitura leva um tempo; os pulsos dos sensores ficam guardados
+            vistos = vistos + 1 if camera.cartao_visto() else 0
+            if vistos >= config.LEITURAS_CARTAO:
+                return "cartao"
         time.sleep(config.INTERVALO_LEITURA)
     return None
 

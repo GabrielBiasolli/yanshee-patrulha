@@ -4,7 +4,8 @@
 
     sudo python3 testar_deteccao.py       # Ctrl+C encerra
 
-rostos = camera | som e pir = fios nos pinos do config.py (disparos contados)
+cores = o que a camera reconhece (o alerta e o cartao vermelho)
+som e pir = fios nos pinos do config.py (disparos contados)
 teclas = KEY1/KEY2 da placa (1 = apertada)
 Python 3.5.
 """
@@ -24,23 +25,25 @@ def main():
     sensores.configurar()
     for pino in config.PLACA_TECLAS:
         GPIO.setup(pino, GPIO.IN, pull_up_down=GPIO.PUD_UP)
-    camera.iniciar()
     som = pir = 0
-    print("Fique de frente para o robo, a uns passos. Bata palma. Ctrl+C sai.")
+    print("Mostre o cartao vermelho para a camera. Ctrl+C sai.")
+    leituras = acertos = 0
     try:
         while True:
             som += 1 if GPIO.event_detected(config.PINO_SOM) else 0
             pir += 1 if GPIO.event_detected(config.PINO_PIR) else 0
             teclas = [int(GPIO.input(p) == GPIO.LOW) for p in config.PLACA_TECLAS]
-            print("rostos={}  som: nivel={} disparos={}  pir: nivel={} "
-                  "disparos={}  teclas={}".format(
-                      camera.rostos(), GPIO.input(config.PINO_SOM), som,
-                      GPIO.input(config.PINO_PIR), pir, teclas))
-            time.sleep(0.7)
+            vistas = camera.cores()
+            achou = config.COR_DO_CARTAO in vistas
+            leituras += 1
+            acertos += 1 if achou else 0
+            print("{}  cores={}  ({}/{})  som={} pir={} teclas={}".format(
+                "CARTAO!" if achou else "  -    ", vistas, acertos, leituras,
+                som, pir, teclas))
+            time.sleep(0.2)
     except KeyboardInterrupt:
         print("\nEncerrado.")
     finally:
-        camera.parar()
         sensores.liberar()
 
 

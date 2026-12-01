@@ -46,7 +46,7 @@ sudo python3 calibrar_giro.py     # uma vez: ajusta o giro de 90 graus
 sudo python3 main.py
 ```
 
-- **Detecta:** rosto pela câmera (e som/PIR, se ligados). Só nas pausas, quando o display mostra `OLHANDO`.
+- **Detecta:** **cartão vermelho** mostrado à câmera (e som/PIR, se ligados). Só nas pausas, quando o display mostra `OLHANDO`.
 - **Para a patrulha:** KEY1/KEY2 da placa, START/SELECT do controle ou Ctrl+C.
 
 ## Documentação

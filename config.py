@@ -55,8 +55,10 @@ TEMPO_ESTABILIZACAO = 1.0   # s de espera apos o passo, para o robo parar de bal
 INTERVALO_LEITURA = 0.02    # s entre leituras dos sensores durante a escuta
 
 # --- Deteccao ----------------------------------------------------------------
-USAR_CAMERA = True          # rosto visto pela camera do robo
-LEITURAS_ROSTO = 2          # leituras seguidas com rosto para valer o alerta
+USAR_CAMERA = True          # cartao vermelho mostrado para a camera do robo
+COR_DO_CARTAO = "red"       # nome da cor na YanAPI
+LEITURAS_CARTAO = 1         # leituras seguidas com a cor; 2 se houver alarme falso
+TEMPO_MAXIMO_LEITURA = 3.0  # s de espera por cada leitura da camera
 
 # --- SEGURANCA DO BRACO DIREITO ---------------------------------------------
 # O braco direito NUNCA pode se mexer (os fios dos sensores passam por ali).

@@ -49,7 +49,7 @@ FONTE = {
 }
 
 # sensor -> palavra no display
-NOMES = {"som": "SOM", "movimento": "MOVIMENTO", "rosto": "ROSTO"}
+NOMES = {"som": "SOM", "movimento": "MOVIMENTO", "cartao": "CARTAO"}
 
 _barramento = None
 _deslocamento = 0

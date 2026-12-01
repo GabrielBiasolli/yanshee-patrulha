@@ -26,9 +26,9 @@ Todo ajuste é feito no computador e enviado ao GitHub; no robô, só `git pull`
 
 ## Detecção, parada e giro
 
-1. `sudo python3 testar_deteccao.py`: confira `rostos=1` ficando de frente, a uns passos. O robô é baixo: quem está muito perto fica fora do quadro.
+1. `sudo python3 testar_deteccao.py`: mostre o cartão vermelho de frente para a câmera e confira `CARTAO!`. Teste distâncias e iluminação, e confira que sem o cartão ele não aparece.
 2. `sudo python3 calibrar_giro.py`: teste números de repetições até dar 90°, para cada lado.
-3. Na patrulha, o rosto só conta enquanto o display mostra `OLHANDO`.
+3. Na patrulha, o cartão só conta enquanto o display mostra `OLHANDO`.
 4. Parar: KEY1/KEY2 da placa, START/SELECT do controle ou Ctrl+C.
 
 ---
