@@ -405,7 +405,7 @@ O repouso deve ser `0` e o estímulo, `1`. O pulso do som é curto e nem toda pa
 ### Como a missão funciona
 
 1. **Gravação:** você guia o robô (frente, passos laterais e, com `giro` liberado, giros) e aperta START.
-2. **Patrulha:** ele repete o trajeto, ida e volta, parando cerca de 1,8 s depois de cada passo para escutar.
+2. **Patrulha:** do fim do trajeto ele vira 180°, volta ao início, vira de novo e refaz a gravação, parando cerca de 1,8 s depois de cada passo para escutar.
 3. **Reação:** som ou movimento durante a pausa fazem o LED piscar vermelho e o robô dançar.
 4. Ele encerra.
 

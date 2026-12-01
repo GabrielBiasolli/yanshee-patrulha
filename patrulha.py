@@ -68,33 +68,43 @@ def inverter_trajeto(trajeto, com_giro):
     return [troca.get(acao, acao) for acao in reversed(trajeto)]
 
 
-def patrulhar(trajeto):
-    """Fases 2 e 3: ida e volta, parando para escutar a cada passo,
-    ate algum sensor disparar. Retorna "som", "movimento" ou "parada"."""
-    print("\n=== FASE 2: PATRULHA ===")
+def _passo(acao, percurso, sentido):
+    """Executa uma acao e observa. Devolve o sensor que disparou, ou None."""
+    estado.atualizar(fase="Patrulha", trajeto=list(sentido),
+                     mensagem="Percurso {}: {}".format(percurso, acao))
     placa.normal("PATRULHA")
+    robo.executar_passo(acao)
+    placa.normal("OLHANDO")
+    estado.atualizar(mensagem="Percurso {}: observando".format(percurso))
+    print("    observando...")
+    return sensores.escutar_anormalidade()
+
+
+def patrulhar(trajeto):
+    """Fases 2 e 3: vai e volta pelo trajeto, observando a cada passo, ate algum
+    detector disparar. Retorna "cartao", "som", "movimento" ou "parada".
+
+    A gravacao termina no FIM do trajeto. Entao cada percurso comeca virando
+    180 graus e faz o inverso do percurso anterior: o primeiro volta ao ponto
+    de partida, o segundo refaz a gravacao, e assim por diante.
+    """
+    print("\n=== FASE 2: PATRULHA ===")
     sensores.limpar_disparo_manual()   # ignora botoes apertados antes da patrulha
     com_giro = robo.giro_liberado()
     if not com_giro:
-        print("[*] Giro nao liberado: a volta sera feita de re.")
-    fim_do_percurso = ["giro_180"] if com_giro else []
+        print("[*] Giro nao liberado: o robo vai e volta sem virar.")
     sentido = list(trajeto)
     percurso = 0
     while True:
         percurso += 1
-        print("\n[*] Percurso {}: {}".format(percurso, sentido))
-        for acao in sentido + fim_do_percurso:
-            estado.atualizar(fase="Patrulha", trajeto=list(sentido),
-                             mensagem="Percurso {}: {}".format(percurso, acao))
-            placa.normal("PATRULHA")
-            robo.executar_passo(acao)
-            placa.normal("OLHANDO")
-            estado.atualizar(mensagem="Percurso {}: observando".format(percurso))
-            print("    observando...")
-            sensor = sensores.escutar_anormalidade()
+        sentido = inverter_trajeto(sentido, com_giro)
+        print("\n[*] Percurso {} ({}): {}".format(
+            percurso, "volta" if percurso % 2 else "ida", sentido))
+        acoes = (["giro_180"] if com_giro else []) + sentido
+        for acao in acoes:
+            sensor = _passo(acao, percurso, sentido)
             if sensor:
                 return sensor
-        sentido = inverter_trajeto(sentido, com_giro)
 
 
 def reagir_anormalidade(sensor, musica):
