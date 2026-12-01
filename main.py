@@ -23,11 +23,13 @@ Para testar sem o controle, mude MODO_ENTRADA no config.py para "web",
 "teclado" ou "fixo".
 
 Compativel com Python 3.5 (Raspberry Pi 3B do Yanshee).
-Rodar de dentro desta pasta:  sudo python3 main.py
+Rodar de dentro desta pasta:  sudo python3 main.py [controle|web|teclado|fixo]
 
 Os textos impressos nao tem acento de proposito: no Python 3.5 com locale "C"
 um print() com acento derruba o programa com UnicodeEncodeError.
 """
+
+import sys
 
 import config
 import giro
@@ -165,7 +167,17 @@ def main():
         print("[+] GPIO liberado.")
 
 
+def escolher_pelo_comando(argumentos):
+    """"sudo python3 main.py web" vale no lugar do MODO_ENTRADA, sem editar
+    arquivo no robo."""
+    if len(argumentos) > 1:
+        if argumentos[1] not in ("controle", "web", "teclado", "fixo"):
+            raise SystemExit("Uso: sudo python3 main.py [controle|web|teclado|fixo]")
+        config.MODO_ENTRADA = argumentos[1]
+
+
 if __name__ == "__main__":
+    escolher_pelo_comando(sys.argv)
     main()
 
 

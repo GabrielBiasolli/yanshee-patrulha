@@ -29,6 +29,15 @@ A cada vez que o robô ligar: `sh controle_8bitdo.sh`. Com o braço esquerdo, **
 
 Com a [Yanshee Expansion Board Rev. 1.0](https://github.com/brunonunesbr/yanshee_expansion_board), a patrulha usa o LED RGB (verde patrulhando, vermelho piscando no alerta) e o display OLED (o que foi detectado). Teste só a placa com `sudo python3 placa.py`. Sem a placa, use `PLACA_EXPANSAO = False`.
 
+## Rodar sem editar nada no robô
+
+```bash
+git pull
+sh controle_8bitdo.sh
+sudo python3 main.py            # controle USB
+sudo python3 main.py web        # celular, com botões que simulam os sensores
+```
+
 ## Documentação
 
 - [COMO_TESTAR.md](COMO_TESTAR.md): guia de trabalho no robô, do setup aos testes finais. **Comece por aqui.**

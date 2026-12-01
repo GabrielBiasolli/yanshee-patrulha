@@ -14,6 +14,16 @@ Do robô desligado até a patrulha completa. Siga na ordem: cada fase só começ
 
 ---
 
+## Não editar nada no robô
+
+Todo ajuste é feito no computador e enviado ao GitHub; no robô, só `git pull`. Onde este guia mandar mudar o `config.py`, faça a mudança no computador.
+
+- O modo de entrada se escolhe no comando: `sudo python3 main.py web`.
+- A caminhada e o giro já vêm liberados em `MOVIMENTOS_LIBERADOS`.
+- Se o `git pull` recusar porque um arquivo foi mexido no robô: `git checkout config.py` (descarta a mudança local) e puxe de novo.
+
+---
+
 ## Regras que valem sempre
 
 1. **O braço direito nunca pode se mexer.** Os fios dos sensores passam por ele.
