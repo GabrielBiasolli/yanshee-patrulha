@@ -244,6 +244,24 @@ Se algum item falhar, resolva antes de continuar.
 
 ---
 
+### 2.7 Placa de expansão (LED e display)
+
+Encaixe a placa com o robô **desligado**. O robô não se mexe neste teste:
+
+```bash
+sh instalar.sh
+sudo i2cdetect -y 1        # deve aparecer 3c
+sudo python3 placa.py
+```
+
+- [ ] LED verde e `PATRULHA` no display.
+- [ ] LED vermelho piscando, `ALERTA!` e `SOM`.
+- [ ] LED vermelho piscando, `ALERTA!` e `MOVIMENTO`.
+
+Texto deslocado ou ilegível: `sudo python3 placa.py SH1106` e, se melhorar, ajuste `PLACA_OLED_MODELO`.
+
+---
+
 ## Fase 3: Dança e diagnóstico completo
 
 > ⚠️ **Fios dos sensores DESCONECTADOS.** Robô de pé, no chão, com alguém ao lado.
@@ -327,6 +345,8 @@ O `turn around` e o `TurnLeft`/`TurnRight` originais mexem o braço direito. O p
 ## Fase 5: Sensores
 
 ### 5.1 Ligar (robô **desligado**)
+
+> ⚠️ **Com a placa de expansão encaixada**, confira onde os fios entram. O BCM 17 está no conector U11 (pino 3), mas o **BCM 27 não aparece na documentação da placa**. Os nomes `GPIO22`, `GPIO23` e `GPIO27` impressos nela seguem outra numeração e são os LEDs: não ligue o PIR no `GPIO27` da placa.
 
 | Sensor | Pino do sensor | Pino da placa (físico) |
 |---|---|---|

@@ -25,6 +25,10 @@ Se aparecer `evdev nao instalado`: `sudo apt-get install python3-evdev`.
 
 A cada vez que o robô ligar: `sh controle_8bitdo.sh`. Com o braço esquerdo, **Y** dá um soco para o lado e **B** um jab para a frente. **X** chuta. No `teste_controle_simples.py`, segurando: **LT/RT** ombro, **LB/RB** cotovelo e **L3/R3** rotação do ombro, só do braço esquerdo (programe L4 = L3 e R4 = R3 no controle). **A** agacha e, apertado de novo, levanta.
 
+## Placa de expansão
+
+Com a [Yanshee Expansion Board Rev. 1.0](https://github.com/brunonunesbr/yanshee_expansion_board), a patrulha usa o LED RGB (verde patrulhando, vermelho piscando no alerta) e o display OLED (o que foi detectado). Teste só a placa com `sudo python3 placa.py`. Sem a placa, use `PLACA_EXPANSAO = False`.
+
 ## Documentação
 
 - [COMO_TESTAR.md](COMO_TESTAR.md): guia de trabalho no robô, do setup aos testes finais. **Comece por aqui.**
@@ -48,6 +52,7 @@ A cada vez que o robô ligar: `sh controle_8bitdo.sh`. Com o braço esquerdo, **
 | `seguranca.py` | Vigia do braço direito e parada de emergência |
 | `diagnostico.py` | Mede quais movimentos mexem o braço direito |
 | `coreografia.py` | Dança com música e soco |
+| `placa.py` | LED RGB e display OLED da placa de expansão |
 | `giro.py` | Cópia temporária do giro sem o braço direito |
 | `sensores.py` | RPi.GPIO: som e PIR |
 | `controle.py` | evdev: controle USB e mapeamento |

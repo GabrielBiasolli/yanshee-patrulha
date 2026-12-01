@@ -12,7 +12,13 @@ if ! sudo apt-get install -y python3-evdev evtest; then
     sudo pip3 install "evdev==1.3.0"
 fi
 
+echo "[*] Biblioteca I2C do display da placa de expansao..."
+python3 -c "import smbus2" 2>/dev/null || python3 -c "import smbus" 2>/dev/null \
+    || sudo pip3 install "smbus2==0.6.1"
+
 echo "[*] Conferindo..."
+python3 -c "import smbus2" 2>/dev/null || python3 -c "import smbus" 2>/dev/null \
+    && echo "[+] I2C OK" || echo "[-] sem smbus: o display nao vai funcionar"
 python3 -c "import evdev; print('[+] evdev OK')" || echo "[-] evdev NAO instalado"
 python3 -c "import YanAPI; print('[+] YanAPI OK')" || echo "[-] YanAPI NAO encontrado"
 python3 -c "import RPi.GPIO; print('[+] RPi.GPIO OK')" || echo "[-] RPi.GPIO NAO encontrado"

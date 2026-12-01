@@ -8,6 +8,7 @@ Patrulha Yanshee - ponto de entrada.
   diagnostico.py mede quais movimentos mexem o braco direito (rodar antes)
   robo.py        YanAPI: caminhada, giro, servos, LED e musica
   giro.py        copia temporaria do giro sem o braco direito
+  placa.py       LED RGB e display da placa de expansao
   coreografia.py danca propria com musica (so braco esquerdo e cabeca)
   sensores.py    RPi.GPIO: som e PIR com anti-falso positivo
   controle.py    evdev: leitura do controle USB (8BitDo ou generico)
@@ -31,6 +32,7 @@ um print() com acento derruba o programa com UnicodeEncodeError.
 import config
 import giro
 import patrulha
+import placa
 import robo
 import seguranca
 import sensores
@@ -104,6 +106,8 @@ def main():
             return
 
         sensores.configurar()
+        placa.iniciar()
+        placa.normal("GRAVANDO")
         musica = robo.preparar_musica()
         print("[+] Musica da danca: '{}'".format(musica))
 
@@ -156,6 +160,7 @@ def main():
             giro.remover()
         if dispositivo is not None:
             entrada.fechar(dispositivo)
+        placa.desligar()     # antes do GPIO.cleanup()
         sensores.liberar()
         print("[+] GPIO liberado.")
 

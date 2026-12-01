@@ -3,6 +3,7 @@
 
 import coreografia
 import estado
+import placa
 import robo
 import sensores
 
@@ -71,6 +72,7 @@ def patrulhar(trajeto):
     """Fases 2 e 3: ida e volta, parando para escutar a cada passo,
     ate algum sensor disparar. Retorna "som", "movimento" ou "parada"."""
     print("\n=== FASE 2: PATRULHA ===")
+    placa.normal("PATRULHA")
     sensores.limpar_disparo_manual()   # ignora botoes apertados antes da patrulha
     com_giro = robo.giro_liberado()
     if not com_giro:
@@ -97,6 +99,7 @@ def reagir_anormalidade(sensor, musica):
     print("\n=== FASE 4: ANORMALIDADE DETECTADA ({}) ===".format(sensor.upper()))
     estado.atualizar(fase="Alerta", mensagem="Detectado: {}. Dancando.".format(sensor))
     robo.led_alerta()
+    placa.alerta(sensor)
     print("[*] Dancando com a musica '{}'...".format(musica))
     coreografia.dancar(musica)
     robo.postura_padrao()

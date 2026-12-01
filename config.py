@@ -116,6 +116,14 @@ NOME_MUSICA = "danca.mp3"
 ARQUIVO_MUSICA = "musica/danca.mp3"
 VOLUME_MUSICA = 80          # 0 a 100
 
+# --- Yanshee Expansion Board Rev. 1.0 (placa.py) -----------------------------
+PLACA_EXPANSAO = True        # False se o robo estiver sem a placa
+PLACA_LED_R = 6              # numeracao BCM
+PLACA_LED_G = 13
+PLACA_LED_B = 16
+PLACA_OLED_ENDERECO = 0x3C   # confira com: sudo i2cdetect -y 1
+PLACA_OLED_MODELO = "SSD1306"   # ou "SH1106" se a imagem sair errada
+
 # LED do botao do peito: (cor, modo)
 LED_ALERTA = ("red", "blink")
 LED_NORMAL = ("green", "on")
