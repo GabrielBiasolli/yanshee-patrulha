@@ -43,7 +43,7 @@ except ImportError:
 
 import YanAPI
 
-VELOCIDADE_FRENTE = 5    # 1 a 5 (se tropecar, use 4 ou 3)
+VELOCIDADE_FRENTE = 4    # 1 a 5 (se tropecar, use 3)
 VELOCIDADE_LATERAL = 5   # 1 a 5
 PASSOS_MAXIMOS = 20      # por vez; limita a caminhada se o programa morrer
 DESCANSO = 3.0           # s parado ate sair do modo de caminhada
@@ -55,7 +55,7 @@ SENTIDO_COTOVELO = 1
 # (ombro, cotovelo, ms): graus a partir da pose em que o braco esta
 SOCO = [(30, 60, 200), (90, 0, 200), (0, 0, 300)]
 EIXO_GIRO = 3            # analogico direito, horizontal (ABS_RX no xpad)
-VELOCIDADE_GIRO = "fast"  # "slow", "normal", "fast" ou "very fast"
+VELOCIDADE_GIRO = "normal"  # "slow", "normal", "fast" ou "very fast"
 BRACO_DIREITO = ["RightShoulderRoll", "RightShoulderFlex", "RightElbowFlex"]
 
 # direcao -> (velocidade para frente, velocidade lateral)
@@ -90,7 +90,7 @@ JUNTAS_BOTOES = {310: ("LeftElbowFlex", -1), 311: ("LeftElbowFlex", 1),      # L
                  317: ("LeftShoulderRoll", -1), 318: ("LeftShoulderRoll", 1)}  # L3 R3
 # gatilhos sao eixos: ABS_Z (LT) e ABS_RZ (RT)
 JUNTAS_GATILHOS = {2: ("LeftShoulderFlex", -1), 5: ("LeftShoulderFlex", 1)}
-GRAUS_POR_PASSO = 15     # velocidade do braco enquanto segura
+GRAUS_POR_PASSO = 8      # velocidade do braco enquanto segura
 BOTAO_AGACHAR = 304      # A no 8BitDo (xpad)
 # primeiro que existir no robo
 AGACHAMENTOS = ["Crouch", "crouch", "EnterEnergySavingSquat"]
@@ -356,7 +356,7 @@ def mover_juntas(juntas, alvo):
         print("  " + "  ".join("{}={}".format(n, a)
                                for n, a in sorted(comando.items())))
         YanAPI.set_servos_angles(comando, 200)
-        time.sleep(0.1)
+        time.sleep(0.2)
 
 
 def levantar(postura):
