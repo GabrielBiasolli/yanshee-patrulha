@@ -31,6 +31,7 @@ no robo.
 Python 3.5. Textos sem acento de proposito.
 """
 
+import io
 import os
 import sys
 import tempfile
@@ -42,6 +43,11 @@ except ImportError:
     sys.exit("evdev nao instalado: sudo apt-get install python3-evdev")
 
 import YanAPI
+
+# o robo responde em chines: nao deixar um print() derrubar o programa
+if hasattr(sys.stdout, "buffer"):
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding=sys.stdout.encoding,
+                                  errors="backslashreplace", line_buffering=True)
 
 VELOCIDADE_FRENTE = 4    # 1 a 5 (se tropecar, use 3)
 VELOCIDADE_LATERAL = 5   # 1 a 5

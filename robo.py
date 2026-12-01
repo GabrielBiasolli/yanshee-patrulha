@@ -9,6 +9,7 @@ import YanAPI
 
 import config
 import giro
+import terminal  # noqa: F401 - print tolerante a nomes em chines
 from seguranca import BracoDireitoBloqueado
 
 # Faixa de angulo permitida por servo (documentacao oficial da YanAPI).
@@ -276,9 +277,12 @@ def preparar_musica():
             print("[!] Falha ao enviar a musica: {}".format(erro))
 
     if musicas:
+        # prefere um nome que o terminal consiga mostrar
+        legiveis = [m for m in musicas if all(ord(c) < 128 for c in m)]
+        escolhida = (legiveis or musicas)[0]
         print("[!] '{}' nao encontrada; usando '{}'. Musicas no robo: {}".format(
-            config.NOME_MUSICA, musicas[0], musicas))
-        return musicas[0]
+            config.NOME_MUSICA, escolhida, musicas))
+        return escolhida
     print("[!] Nenhuma musica disponivel: a danca sera sem som.")
     return None
 
