@@ -58,17 +58,19 @@ INTERVALO_LEITURA = 0.02    # s entre leituras dos sensores durante a escuta
 # O braco direito NUNCA pode se mexer (os fios dos sensores passam por ali).
 # Tres camadas de protecao:
 #  1. robo.py recusa qualquer comando de servo do braco direito.
-#  2. Movimentos pre-gravados da UBTECH (que mexem o robo inteiro) so rodam
-#     se estiverem em MOVIMENTOS_LIBERADOS. Comeca VAZIO de proposito:
-#     rode "sudo python3 diagnostico.py" (com os fios DESCONECTADOS) e copie
-#     para ca a linha que ele sugerir no final.
+#  2. Caminhada, giro e movimentos pre-gravados so rodam se estiverem em
+#     MOVIMENTOS_LIBERADOS. Para incluir outro, rode
+#     "sudo python3 diagnostico.py" (com os fios DESCONECTADOS).
 #  3. Um vigia le os angulos do braco direito o tempo todo; se ele sair do
 #     lugar mais que LIMITE_DESVIO_GRAUS, para tudo na hora (sem resetar).
 BRACO_DIREITO = ("RightShoulderRoll", "RightShoulderFlex", "RightElbowFlex")
 
 # Valores possiveis: "passo" (caminhada por passos, sem balancar os bracos),
 # "giro" e "chute" (copias sem o braco direito) e "reset" (posicao padrao).
-MOVIMENTOS_LIBERADOS = []
+# "passo" e "giro" foram validados no robo com o teste_controle_simples.py.
+# "reset" fica de fora: mexe o robo inteiro e nao foi testado.
+# Se trocar de robo, volte para [] e rode o diagnostico.
+MOVIMENTOS_LIBERADOS = ["passo", "giro"]
 
 LIMITE_DESVIO_GRAUS = 5     # tolerancia para o ruido de leitura do servo
 INTERVALO_VIGIA = 0.1       # s entre leituras do braco direito
