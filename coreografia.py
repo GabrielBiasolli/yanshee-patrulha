@@ -24,14 +24,15 @@ assert not set(SERVOS_DANCA) & set(config.BRACO_DIREITO), \
     "a danca nunca pode usar o braco direito"
 
 # (braco, cotovelo, cabeca, duracao em ms) - graus a partir da pose inicial.
+# O LeftShoulderFlex levanta o braco PARA O LADO (confirmado no robo com o soco).
 PASSOS_DANCA = [
     (0, 0, -30, 400),       # cabeca para um lado
     (0, 0, 30, 400),        # e para o outro
-    (60, 0, 0, 500),        # braco para a frente
+    (60, 0, 0, 500),        # braco abre para o lado
     (60, 50, -20, 400),     # dobra o cotovelo
     (60, 0, 20, 400),
     (60, 50, -20, 400),
-    (110, 0, 0, 600),       # braco para cima
+    (110, 0, 0, 600),       # braco alto, ao lado do corpo
     (110, 40, 25, 300),     # acena
     (110, 0, -25, 300),
     (110, 40, 25, 300),

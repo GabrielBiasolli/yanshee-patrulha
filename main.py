@@ -8,11 +8,13 @@ Patrulha Yanshee - ponto de entrada.
   diagnostico.py mede quais movimentos mexem o braco direito (rodar antes)
   robo.py        YanAPI: caminhada, giro, servos, LED e musica
   giro.py        copia temporaria do giro sem o braco direito
+  calibrar_giro.py  quantas repeticoes do giro dao 90 graus
   placa.py       LED RGB e display da placa de expansao
-  camera.py      deteccao de rosto pela camera
+  camera.py      deteccao do cartao vermelho pela camera do robo
   parada.py      botoes de parada da patrulha
   coreografia.py danca propria com musica (so braco esquerdo e cabeca)
-  sensores.py    RPi.GPIO: som e PIR com anti-falso positivo
+  sensores.py    observacao nas pausas: camera, som e PIR (opcionais)
+  testar_deteccao.py  mostra ao vivo o que os detectores veem
   controle.py    evdev: leitura do controle USB (8BitDo ou generico)
   web.py         controle pelo celular (pagina com botoes) para testes
   teclado.py     substituto do controle para testes (comandos no terminal)

@@ -5,6 +5,9 @@
 | `teste_controle.py` | Conferir e calibrar o controle | **Não** |
 | `livre.py` | Andar à vontade e testar a dança | Sim |
 | `coreografia.py` | Testar só a dança | Só braço esquerdo e cabeça |
+| `teste_controle_simples.py` | Testar o controle e o robô num arquivo só | Sim |
+| `calibrar_giro.py` | Calibrar o giro de 90° | Gira no lugar |
+| `testar_deteccao.py` | Ver o que a câmera e os sensores detectam | **Não** |
 
 Rode sempre de dentro da pasta do projeto, com `sudo`.
 
@@ -106,3 +109,26 @@ sudo python3 coreografia.py
 ```
 
 No primeiro teste, use `AMPLITUDE_DANCA = 0.5` no `config.py`. Se o braço esquerdo ou o cotovelo forem para o lado errado, troque `SENTIDO_LEVANTAR_BRACO` ou `SENTIDO_DOBRAR_COTOVELO` para `-1`. No fim, o programa mostra o maior desvio medido no braço direito.
+
+---
+
+## 4. Teste simples do controle
+
+```bash
+sudo python3 teste_controle_simples.py
+sudo python3 teste_controle_simples.py girar   # com o giro no analógico direito
+```
+
+Um arquivo só, que não depende do resto do projeto nem da calibração. Serve para conferir o controle e o robô antes de qualquer outra coisa. **Desconecte os fios dos sensores.**
+
+| Botão (segurando) | Ação |
+|---|---|
+| Direcional | Anda; esquerda e direita são passos laterais |
+| Analógico direito | Gira (só com `girar` no comando) |
+| Y / B / X | Soco para o lado / jab / chute |
+| LT / RT | Ombro esquerdo |
+| LB / RB | Cotovelo esquerdo |
+| L3 / R3 | Rotação do ombro esquerdo (programe L4 = L3 e R4 = R3 no controle) |
+| A | Agacha; de novo, levanta |
+
+Se aparecer `evdev nao instalado`: `sudo apt-get install python3-evdev`. Como os outros programas, ele desliga o levantar-sozinho.

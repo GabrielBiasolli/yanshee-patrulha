@@ -3,8 +3,9 @@
 
 Tem as mesmas funcoes do controle.py (abrir, fechar, descartar_pendentes,
 ler_pendente, esperar_comando), entao a Fase 1 funciona igual. Alem das setas
-e do START, a pagina simula os sensores (som / movimento) e tem um botao PARAR
-que encerra a patrulha e volta o robo ao reset. No modo livre (livre.py) ela
+e do START, a pagina simula os detectores (cartao, som e movimento) e tem um
+botao PARAR, que encerra a patrulha sem dancar. Os dois so sao lidos nas
+pausas de observacao, nao no meio de um passo. No modo livre (livre.py) ela
 mostra setas, DANCAR e SAIR.
 
 So usa a biblioteca padrao (Python 3.5).
@@ -24,7 +25,7 @@ import sensores
 COMANDOS_TRAJETO = ("frente", "tras", "esquerda", "direita", "start",
                     "danca", "sair", "girar_esquerda", "girar_direita",
                     "soco", "jab", "chute")
-COMANDOS_SENSOR = ("som", "movimento", "parada")
+COMANDOS_SENSOR = ("cartao", "som", "movimento", "parada")
 
 modo_livre = False   # o livre.py muda para True antes de abrir()
 
@@ -57,8 +58,9 @@ _BOTOES_MISSAO = """<div class="grade">
 <button onclick="cmd('girar_esquerda')">&#8634; Girar</button>
 <button onclick="cmd('girar_direita')">Girar &#8635;</button>
 </div>
-<h2>Simular sensores</h2>
-<div class="grade" style="grid-template-columns:1fr 1fr">
+<h2>Simular deteccao</h2>
+<div class="grade">
+<button class="sim" onclick="cmd('cartao')">Cart&atilde;o</button>
 <button class="sim" onclick="cmd('som')">Som</button>
 <button class="sim" onclick="cmd('movimento')">Movimento</button>
 </div>

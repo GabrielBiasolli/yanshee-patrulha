@@ -49,6 +49,8 @@ def main():
     except KeyboardInterrupt:
         seguranca.parada_de_emergencia()
         print("\n[!] Interrompido. {}".format(seguranca.violado() or ""))
+    except giro.GiroIndisponivel as erro:
+        print("[!] Giro indisponivel: {}".format(erro))
     finally:
         if vigia is not None:
             vigia.parar()

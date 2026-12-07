@@ -1,6 +1,6 @@
 # Guia de trabalho no robô
 
-Do robô desligado até a patrulha completa. Siga na ordem: cada fase só começa quando a anterior passou. Se algo falhar, o problema está na fase atual.
+Do robô desligado até a patrulha completa. O que o projeto faz e como funciona está no [README](README.md). Siga na ordem: cada fase só começa quando a anterior passou. Se algo falhar, o problema está na fase atual.
 
 | Fase | O que faz | O robô se mexe? | Fios dos sensores |
 |---|---|---|---|
@@ -9,8 +9,8 @@ Do robô desligado até a patrulha completa. Siga na ordem: cada fase só começ
 | 2. Primeiras validações e controle USB | Comunicação, servos, música e **o controle movendo o robô** | **Sim** (a partir de 2.5) | **Desconectados** |
 | 3. Dança e diagnóstico completo | Dança, giro e braço direito | Sim | **Desconectados** |
 | 4. Modo livre | Ajustar caminhada e dança | Sim | Desconectados |
-| 5. Sensores | Ligar e calibrar | Não | Ligando |
-| 6. Testes de fato | Missão completa | Sim | Conectados |
+| 5. Sensores de som e PIR (opcional) | Ligar e calibrar | Não | Ligando |
+| 6. Testes de fato | Detecção pela câmera e missão completa | Sim | Conectados, se usados |
 
 ---
 
@@ -39,7 +39,7 @@ Todo ajuste é feito no computador e enviado ao GitHub; no robô, só `git pull`
 2. **Desligue o robô antes de mexer em qualquer fio.**
 3. **Chão plano e livre**, 2 m em volta, nunca em cima de mesa.
 4. Uma pessoa fica ao lado do robô, pronta para segurá-lo; outra no terminal, com o dedo no **Ctrl+C**.
-5. O robô **não se levanta sozinho** depois de cair (o programa desliga essa função, porque ela usa os braços). Levante com a mão, sem forçar os servos.
+5. O robô **não se levanta sozinho** depois de cair: essa função usa os braços, e o programa a desliga. Ela continua desligada depois que o programa encerra. Levante-o com a mão, sem forçar os servos. Para religar a função ao devolver o robô, use o app do Yanshee.
 6. Não rode movimentos pela `YanAPI` direto no terminal: assim não há trava nem vigia.
 
 ### Como a proteção funciona
@@ -157,6 +157,12 @@ sh instalar.sh
 
 Se o `apt` falhar, o script tenta `pip3 install evdev==1.3.0`, que precisa compilar (`gcc` e `python3-dev`). Se nada funcionar, **siga mesmo assim**: sem `evdev` o programa usa o celular no lugar do controle.
 
+### 1.6 Conferir o código no Python do robô
+
+```bash
+python3 -m py_compile *.py && echo CODIGO OK
+```
+
 ### 1.7 Controle 8BitDo (a cada vez que o robô ligar)
 
 ```bash
@@ -166,12 +172,6 @@ sh controle_8bitdo.sh
 Se o `lsusb` mostrar `2dc8:301c`, o receptor está **sem controle**: ligue o controle até o código virar `2dc8:310a`.
 
 > Se você editou o `config.py` no robô, o `git pull` pode recusar. Guarde com `git stash`, atualize e reaplique os valores à mão.
-
-### 1.6 Conferir o código no Python do robô
-
-```bash
-python3 -m py_compile *.py && echo CODIGO OK
-```
 
 ---
 
@@ -227,7 +227,7 @@ Todos os comandos precisam aparecer (andar, girar, START, dançar, sair e soco).
 
 ### 2.5 Liberar a caminhada
 
-O controle só faz o robô andar depois que o diagnóstico confirmar que a caminhada não mexe o braço direito.
+O controle só faz o robô andar depois que o diagnóstico confirmar que a caminhada não mexe o braço direito. **Neste robô isso já foi feito**: `passo` e `giro` estão em `MOVIMENTOS_LIBERADOS`. Refaça este passo só se trocar de robô, ou se a caminhada mexer o braço direito.
 
 > ⚠️ **Fios dos sensores DESCONECTADOS.** Robô de pé, no chão, com alguém ao lado.
 
@@ -235,7 +235,7 @@ O controle só faz o robô andar depois que o diagnóstico confirmar que a camin
 sudo python3 diagnostico.py
 ```
 
-Digite `SIM`. Teste o `reset` e a **caminhada** (ENTER); pule o giro e a dança (`p`). **Aqui as travas estão desligadas**, de propósito: olhe o braço direito, além do número. Copie para o `config.py` (`nano config.py`; salvar com Ctrl+O, Enter, Ctrl+X) a linha sugerida, por exemplo:
+Digite `SIM`. Teste o `reset` e a **caminhada** (ENTER); pule o giro e a dança (`p`). **Aqui as travas estão desligadas**, de propósito: olhe o braço direito, além do número. Passe a linha sugerida para o `config.py` **no computador** e faça o `git pull` no robô. Por exemplo:
 
 ```python
 MOVIMENTOS_LIBERADOS = ['reset', 'passo']
@@ -351,9 +351,17 @@ O básico do controle já foi validado em 2.6; aqui o objetivo é **ajustar**. C
 | Soco vai para o lado errado | `SENTIDO_LEVANTAR_BRACO` / `SENTIDO_DOBRAR_COTOVELO` |
 | Ritmo da passada ruim | `PERIODO_PASSO` (1 a 5) |
 
-### 4.1 Calibrar a meia-volta (só com `giro` liberado)
+### 4.1 Calibrar o giro (só com `giro` liberado)
 
-No modo livre, conte quantos giros curtos dão cerca de 180° e coloque o número em `REPEAT_GIRO_180`.
+```bash
+sudo python3 calibrar_giro.py
+```
+
+Marque no chão para onde o robô olha. O programa pede um número de repetições, gira e pergunta de novo. Ajuste até o robô girar 90° e digite `s`. Faz o mesmo para o outro lado e grava o resultado em `calibracao.json`, no robô: não é preciso editar nada. O giro de 180° da patrulha usa o dobro das repetições para a esquerda.
+
+- Sem calibração, vale `GIRO_90_PADRAO` (2 repetições).
+- Calibre no mesmo piso da apresentação e com a bateria carregada: piso e bateria mudam o quanto cada repetição gira.
+- Não existe um número publicado de graus por repetição para o Yanshee, por isso a calibração é feita no robô.
 
 ### Como o giro funciona
 
@@ -404,39 +412,40 @@ O repouso deve ser `0` e o estímulo, `1`. O pulso do som é curto e nem toda pa
 
 ### Como a missão funciona
 
-1. **Gravação:** você guia o robô (frente, passos laterais e, com `giro` liberado, giros) e aperta START.
-2. **Patrulha:** do fim do trajeto ele vira 180°, volta ao início, vira de novo e refaz a gravação, parando cerca de 1,8 s depois de cada passo para escutar.
-3. **Reação:** som ou movimento durante a pausa fazem o LED piscar vermelho e o robô dançar.
+1. **Gravação:** você guia o robô (frente, passos laterais e giros) e aperta START.
+2. **Patrulha:** do fim do trajeto ele vira 180°, volta ao início, vira de novo e refaz a gravação. Depois de cada passo, espera `TEMPO_ESTABILIZACAO` (1 s) e observa por `TEMPO_ESCUTA` (4 s), com `OLHANDO` no display.
+3. **Reação:** o cartão vermelho na câmera durante a pausa (ou som e movimento, se os sensores estiverem ligados) faz o LED piscar vermelho e o robô dançar.
 4. Ele encerra.
 
 ```bash
+sudo python3 testar_deteccao.py   # antes: o cartao precisa aparecer como CARTAO!
 sudo python3 main.py
 ```
 
-O que os sensores captam **enquanto o robô anda** é descartado. Espere ele parar antes de bater palma.
+O que acontece **enquanto o robô anda** é ignorado. Mostre o cartão quando o display mostrar `OLHANDO`.
 
 ### Roteiro de testes
 
-T1 a T4 são feitos **pelo celular** (`MODO_ENTRADA = "web"`), porque a página tem botões que simulam os sensores e um **PARAR PATRULHA**. De T5 em diante, volte para `MODO_ENTRADA = "controle"` (T6 e T7 podem usar qualquer um). A ré não existe na gravação.
+T1 a T4 podem ser feitos **pelo celular** (`sudo python3 main.py web`), porque a página tem botões que simulam a detecção e um **PARAR PATRULHA**. De T5 em diante, use o controle (`sudo python3 main.py`). A ré não existe na gravação.
 
 | # | Teste | Como | Passa se | OK? |
 |---|---|---|---|---|
 | T1 | Gravação | ↑ ↑ ← ↑ e START | Cada toque move e aparece no trajeto | |
-| T2 | Patrulha | Deixar uma ida e volta | Repete o caminho sem cair nem perder o rumo de forma grave | |
-| T3 | Reação simulada | Botão **Som** | Termina o passo, LED vermelho, dança com música, encerra | |
-| T4 | Parada | **PARAR PATRULHA** | Para sem dançar | |
-| T5 | Falso positivo | Sensores ligados, silêncio, ninguém por perto, 2 idas e voltas | **Não** dança | |
-| T6 | Som real | Palma durante uma pausa | Dança | |
-| T7 | Movimento real | Passar na frente do PIR durante uma pausa | Dança | |
-| T8 | Controle | Gravar e iniciar pelo controle | Igual ao T1 e T2 | |
-| T9 | Braço direito | Observar em todos os testes | Nunca se mexeu; o vigia não disparou | |
-| T10 | Repetição | T6 três vezes seguidas | Funciona nas três | |
+| T2 | Patrulha | Deixar uma ida e volta | Gira, volta ao início e refaz o caminho sem cair nem perder o rumo de forma grave | |
+| T3 | Reação simulada | Botão **Cartão** | Termina o passo, LED vermelho, `ALERTA! CARTAO`, dança com música, encerra | |
+| T4 | Parada pela página | **PARAR PATRULHA** | Para sem dançar | |
+| T5 | Falso positivo | Nada vermelho à vista, 2 idas e voltas | **Não** dança | |
+| T6 | Cartão real | Mostrar o cartão durante uma pausa | Dança | |
+| T7 | Parada pelo controle e pela placa | START ou SELECT; depois KEY1 ou KEY2 | Para na hora, sem dançar | |
+| T8 | Braço direito | Observar em todos os testes | Nunca se mexeu; o vigia não disparou | |
+| T9 | Repetição | T6 três vezes seguidas | Funciona nas três | |
+| T10 | Sensores (opcional) | Palma ou passar na frente do PIR durante uma pausa | Dança | |
 
-Com o controle não há botão PARAR: use **Ctrl+C**.
+Se o T5 falhar por causa de algo vermelho no ambiente, tire o objeto da frente do robô ou use `LEITURAS_CARTAO = 2`.
 
 ### Registrar cada rodada
 
-Anote data, bateria, `config.py` usado, piso, resultado de T1 a T10 e o que o terminal mostrou quando algo falhou. Para guardar a saída:
+Anote data, bateria, `config.py` usado, piso, iluminação, resultado de T1 a T10 e o que o terminal mostrou quando algo falhou. Para guardar a saída:
 
 ```bash
 sudo python3 main.py 2>&1 | tee teste_$(date +%d%m_%H%M).log
@@ -450,7 +459,7 @@ No modo `teclado`, rode sem o `tee`.
 sudo shutdown -h now
 ```
 
-Espere desligar antes de tirar a energia. Se você ajustou o `config.py` no robô, copie os valores para o projeto no notebook (rode **no notebook**: `scp pi@IP_DO_ROBO:~/yanshee-patrulha/config.py .`), confira e faça o commit.
+Espere desligar antes de tirar a energia. Os ajustes são feitos no computador, então não há nada para copiar do robô. A calibração do giro fica no `calibracao.json` do robô e não vai para o git.
 
 ---
 
@@ -467,8 +476,10 @@ Espere desligar antes de tirar a energia. Se você ajustou o `config.py` no rob�
 | `Nenhum controle USB encontrado` | `xpad` não avisado, ou controle desligado | Fase 1.7; depois [MODOS_DE_TESTE.md](MODOS_DE_TESTE.md), item 1.3 |
 | Botão faz a coisa errada | Mapeamento de outro controle ou modo | `sudo python3 teste_controle.py calibrar` |
 | `Permission denied` em GPIO ou `/dev/input` | Faltou `sudo` | Use `sudo` |
-| Dispara sozinho | Som sensível demais ou PIR estabilizando | Recalibre; aumente `TEMPO_ESTABILIZACAO` |
-| Nunca dispara | Fio errado ou lógica invertida | Fase 5.3 |
+| Dispara sozinho | Algo vermelho à vista, som sensível demais ou PIR estabilizando | Tire o objeto vermelho ou use `LEITURAS_CARTAO = 2`; recalibre os sensores |
+| Não vê o cartão | Cartão pequeno ou longe, pouca luz | Aproxime o cartão para ocupar boa parte da imagem; confira com `testar_deteccao.py` |
+| Giro passa ou falta de 90° | Calibração feita em outro piso ou com outra bateria | `sudo python3 calibrar_giro.py` de novo |
+| Som ou PIR nunca disparam | Fio errado ou lógica invertida | Fase 5.3 |
 | Dança sem som | Nenhuma música no robô | Fase 0.2 e 2.3 |
 | `UnicodeEncodeError` | Acento em um `print` | Tire os acentos dos textos impressos (Python 3.5) |
 | `SyntaxError` depois de editar | Recurso novo do Python (ex.: f-string) | O robô é 3.5: use `"{}".format()` |
@@ -479,16 +490,19 @@ Espere desligar antes de tirar a energia. Se você ajustou o `config.py` no rob�
 
 | Parâmetro | Padrão | Para que serve |
 |---|---|---|
-| `MODO_ENTRADA` | `"controle"` | `"web"`, `"teclado"` ou `"fixo"` |
-| `MOVIMENTOS_LIBERADOS` | `[]` | Preenchido pelo diagnóstico |
-| `VELOCIDADE_FRENTE` / `VELOCIDADE_LATERAL` | 4 / 5 | 1 a 5 |
-| `PASSOS_MAXIMOS` | 20 | Limite por vez ao segurar |
-| `PASSOS_SOCO` | 4 poses | Soco |
-| `PASSOS_POR_COMANDO` | 4 | Passos por toque |
+| `MODO_ENTRADA` | `"controle"` | `"web"`, `"teclado"` ou `"fixo"`; também pode vir no comando (`main.py web`) |
+| `MOVIMENTOS_LIBERADOS` | `["passo", "giro"]` | O que o diagnóstico aprovou neste robô |
+| `VELOCIDADE_FRENTE` / `VELOCIDADE_LATERAL` | 2 / 3 | 1 a 5; lateral invertido: use o valor negativo |
+| `PASSOS_POR_COMANDO` | 4 | Passos por toque na gravação e na patrulha |
+| `PASSOS_MAXIMOS` | 20 | Limite por vez ao segurar, no modo livre |
 | `PERIODO_PASSO` | 1 | Ritmo da caminhada |
-| `REPEAT_GIRO_180` | 6 | Giro de meia-volta |
-| `TEMPO_ESCUTA` | 1.5 s | Pausa escutando |
-| `TEMPO_ESTABILIZACAO` | 0.3 s | Espera antes de escutar |
+| `GIRO_90_PADRAO` | 2 | Repetições do giro sem calibração (`calibrar_giro.py` grava o valor real) |
+| `TEMPO_ESTABILIZACAO` | 1.0 s | Espera depois do passo, antes de observar |
+| `TEMPO_ESCUTA` | 4.0 s | Tempo observando a cada passo |
+| `USAR_CAMERA` / `COR_DO_CARTAO` | `True` / `"red"` | Detecção pela câmera |
+| `LEITURAS_CARTAO` | 1 | Leituras seguidas com a cor; 2 se houver alarme falso |
 | `DURACAO_DANCA` / `AMPLITUDE_DANCA` | 20 s / 1.0 | Dança |
+| `PASSOS_SOCO` / `PASSOS_JAB` | 4 poses | Golpes do braço esquerdo |
 | `VOLUME_MUSICA` | 80 | 0 a 100 |
+| `PLACA_EXPANSAO` | `True` | `False` sem a placa |
 | `PORTA_WEB` | 8000 | Página do celular |
