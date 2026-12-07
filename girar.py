@@ -29,7 +29,7 @@ def ler_argumentos():
     elif angulo == "90":
         lado, calibrado = "left", robo.repeticoes_90("left")
     else:
-        lado, calibrado = "left", robo.repeticoes_180()
+        lado, calibrado = "left", 2 * robo.repeticoes_90("left")
     if len(sys.argv) == 3:
         if not sys.argv[2].isdigit() or not 1 <= int(sys.argv[2]) <= 30:
             return None

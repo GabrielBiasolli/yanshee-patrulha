@@ -110,21 +110,9 @@ ARQUIVO_CALIBRACAO = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                   "calibracao.json")
 
 
-def ler_calibracao_giro():
-    try:
-        with open(ARQUIVO_CALIBRACAO) as arquivo:
-            valores = json.load(arquivo)
-        return valores if isinstance(valores, dict) else {}
-    except (IOError, ValueError):
-        return {}
-
-
 def salvar_calibracao_giro(valores):
-    """Grava junto com o que ja estava salvo (calibrar so o 180 mantem o 90)."""
-    todos = ler_calibracao_giro()
-    todos.update(valores)
     with open(ARQUIVO_CALIBRACAO, "w") as arquivo:
-        json.dump(todos, arquivo)
+        json.dump(valores, arquivo)
 
 
 def repeticoes_90(lado):
@@ -135,16 +123,6 @@ def repeticoes_90(lado):
     except (IOError, ValueError, KeyError, TypeError):
         print("[!] Giro NAO calibrado: rode sudo python3 calibrar_giro.py")
         return config.GIRO_90_PADRAO
-
-
-def repeticoes_180():
-    """Repeticoes do giro para a esquerda que dao 180 graus. Calibrado a parte:
-    o dobro do giro de 90 passou do ponto no robo."""
-    try:
-        return int(ler_calibracao_giro()["180"])
-    except (KeyError, ValueError, TypeError):
-        print("[!] Giro de 180 NAO calibrado: rode sudo python3 calibrar_giro.py 180")
-        return 2 * repeticoes_90("left")
 
 
 def preparar_giro():
@@ -234,7 +212,7 @@ def executar_passo(acao):
     elif acao == "girar_direita":
         girar("right", repeticoes_90("right"))
     elif acao == "giro_180":
-        girar("left", repeticoes_180())
+        girar("left", 2 * repeticoes_90("left"))
     else:
         raise ValueError("acao desconhecida: {}".format(acao))
 
