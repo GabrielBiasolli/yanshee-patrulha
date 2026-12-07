@@ -69,7 +69,7 @@ Sem a placa, use `PLACA_EXPANSAO = False` no `config.py`.
 2. **Patrulha.** O robô gira 180° e faz o caminho inverso até o ponto de partida. Lá ele gira de novo e refaz a gravação, e assim por diante.
    - Na volta, a ordem dos comandos é invertida e os giros trocam de lado. Os passos laterais continuam iguais, porque o robô está virado ao contrário.
    - Sem o giro liberado, ele volta de ré, e aí os passos laterais trocam de lado.
-3. **Observação.** Depois de cada passo, o robô espera 1 s para parar de balançar e observa por 4 s (`TEMPO_ESTABILIZACAO` e `TEMPO_ESCUTA`). O display mostra `OLHANDO`. O que acontece enquanto ele anda é descartado, para que o barulho dos próprios servos não dispare o alarme.
+3. **Observação.** Depois de cada passo, o robô espera 0,5 s para parar de balançar e observa por 2 s (`TEMPO_ESTABILIZACAO` e `TEMPO_ESCUTA`). O display mostra `OLHANDO`. O que acontece enquanto ele anda é descartado, para que o barulho dos próprios servos não dispare o alarme.
 4. **Detecção.** A câmera procura a cor vermelha, pelo reconhecimento de cor da `YanAPI`. Os sensores de som e PIR, se ligados, também disparam.
 5. **Reação.** O LED pisca em vermelho, o display mostra `ALERTA!` e o motivo, e o robô dança por 20 s com música, mexendo só o braço esquerdo e a cabeça. Então o programa encerra.
 
@@ -123,6 +123,7 @@ Rode sempre de dentro da pasta do projeto e com `sudo`. Se o controle não for e
 | `sudo python3 livre.py` | Andar, girar, socar e dançar à vontade, sem patrulha |
 | `sudo python3 teste_controle_simples.py` | Teste do controle num arquivo só, sem instalar o projeto |
 | `sudo python3 placa.py` | Testa só o LED e o display |
+| `sudo python3 girar.py 90` | Gira 90° com a calibração atual (`-90` para a direita, `180` para o giro da patrulha) |
 
 ### Controle 8BitDo
 
@@ -161,6 +162,7 @@ No `teste_controle_simples.py`, **LT/RT**, **LB/RB** e **L3/R3** movem as juntas
 | `terminal.py` | Evita erro ao imprimir textos em chinês do robô |
 | `livre.py` | Modo livre |
 | `diagnostico.py` | Mede quais movimentos mexem o braço direito |
+| `girar.py` | Teste de giro: 90°, -90° ou 180° com a calibração atual |
 | `calibrar_giro.py` | Calibra as repetições do giro de 90° |
 | `testar_deteccao.py` | Mostra o que a câmera e os sensores detectam |
 | `teste_controle.py` | Confere e calibra o controle |

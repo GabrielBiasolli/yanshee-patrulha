@@ -50,8 +50,8 @@ BOTAO_CHUTE = 307       # modo livre: chute (X no xpad)
 EIXO_GIRO = 3           # analogico direito, horizontal (8BitDo no xpad)
 
 # --- Tempos ------------------------------------------------------------------
-TEMPO_ESCUTA = 4.0          # s parado observando a cada passo
-TEMPO_ESTABILIZACAO = 1.0   # s de espera apos o passo, para o robo parar de balancar
+TEMPO_ESCUTA = 2.0          # s parado observando a cada passo
+TEMPO_ESTABILIZACAO = 0.5   # s de espera apos o passo, para o robo parar de balancar
 INTERVALO_LEITURA = 0.02    # s entre leituras dos sensores durante a escuta
 
 # --- Deteccao ----------------------------------------------------------------
@@ -84,7 +84,7 @@ INTERVALO_VIGIA = 0.1       # s entre leituras do braco direito
 # --- Caminhada (YanAPI.sync_do_motion_gait, sempre com wave=False) ---------------
 VELOCIDADE_FRENTE = 2       # 1 a 5
 VELOCIDADE_LATERAL = 3      # 1 a 5; se o passo lateral sair invertido, use -3
-PASSOS_POR_COMANDO = 4      # passos por toque (patrulha e gravacao)
+PASSOS_POR_COMANDO = 8      # passos por toque (patrulha e gravacao)
 PASSOS_MAXIMOS = 20         # modo livre, segurando: limite por vez
 DESCANSO_MARCHA = 3.0       # s parado ate sair do modo de caminhada
 PERIODO_PASSO = 1           # 1 a 5 (ritmo da caminhada)
