@@ -413,7 +413,7 @@ O repouso deve ser `0` e o estímulo, `1`. O pulso do som é curto e nem toda pa
 ### Como a missão funciona
 
 1. **Gravação:** você guia o robô (frente, passos laterais e giros) e aperta START.
-2. **Patrulha:** do fim do trajeto ele vira 180°, volta ao início, vira de novo e refaz a gravação. Depois de cada passo, espera `TEMPO_ESTABILIZACAO` (0,5 s) e observa por `TEMPO_ESCUTA` (2 s), com `OLHANDO` no display.
+2. **Patrulha:** do fim do trajeto ele vira 180°, volta ao início, vira de novo e refaz a gravação. Depois de cada passo, espera `TEMPO_ESTABILIZACAO` (1 s) e observa por `TEMPO_ESCUTA` (4 s), com `OLHANDO` no display.
 3. **Reação:** o cartão vermelho na câmera durante a pausa (ou som e movimento, se os sensores estiverem ligados) faz o LED piscar vermelho e o robô dançar.
 4. Ele encerra.
 
@@ -493,12 +493,12 @@ Espere desligar antes de tirar a energia. Os ajustes são feitos no computador, 
 | `MODO_ENTRADA` | `"controle"` | `"web"`, `"teclado"` ou `"fixo"`; também pode vir no comando (`main.py web`) |
 | `MOVIMENTOS_LIBERADOS` | `["passo", "giro"]` | O que o diagnóstico aprovou neste robô |
 | `VELOCIDADE_FRENTE` / `VELOCIDADE_LATERAL` | 2 / 3 | 1 a 5; lateral invertido: use o valor negativo |
-| `PASSOS_POR_COMANDO` | 16 | Passos por toque na gravação e na patrulha |
+| `PASSOS_POR_COMANDO` | 4 | Passos por toque na gravação e na patrulha |
 | `PASSOS_MAXIMOS` | 20 | Limite por vez ao segurar, no modo livre |
 | `PERIODO_PASSO` | 1 | Ritmo da caminhada |
 | `GIRO_90_PADRAO` | 2 | Repetições do giro sem calibração (`calibrar_giro.py` grava o valor real) |
-| `TEMPO_ESTABILIZACAO` | 0.5 s | Espera depois do passo, antes de observar |
-| `TEMPO_ESCUTA` | 2.0 s | Tempo observando a cada passo |
+| `TEMPO_ESTABILIZACAO` | 1.0 s | Espera depois do passo, antes de observar |
+| `TEMPO_ESCUTA` | 4.0 s | Tempo observando a cada passo |
 | `USAR_CAMERA` / `COR_DO_CARTAO` | `True` / `"red"` | Detecção pela câmera |
 | `LEITURAS_CARTAO` | 1 | Leituras seguidas com a cor; 2 se houver alarme falso |
 | `DURACAO_DANCA` / `AMPLITUDE_DANCA` | 20 s / 1.0 | Dança |
