@@ -493,7 +493,7 @@ Espere desligar antes de tirar a energia. Os ajustes são feitos no computador, 
 | `MODO_ENTRADA` | `"controle"` | `"web"`, `"teclado"` ou `"fixo"`; também pode vir no comando (`main.py web`) |
 | `MOVIMENTOS_LIBERADOS` | `["passo", "giro"]` | O que o diagnóstico aprovou neste robô |
 | `VELOCIDADE_FRENTE` / `VELOCIDADE_LATERAL` | 2 / 3 | 1 a 5; lateral invertido: use o valor negativo |
-| `PASSOS_POR_COMANDO` | 8 | Passos por toque na gravação e na patrulha |
+| `PASSOS_POR_COMANDO` | 16 | Passos por toque na gravação e na patrulha |
 | `PASSOS_MAXIMOS` | 20 | Limite por vez ao segurar, no modo livre |
 | `PERIODO_PASSO` | 1 | Ritmo da caminhada |
 | `GIRO_90_PADRAO` | 2 | Repetições do giro sem calibração (`calibrar_giro.py` grava o valor real) |
