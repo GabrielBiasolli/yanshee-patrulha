@@ -27,7 +27,7 @@ Todo ajuste é feito no computador e enviado ao GitHub; no robô, só `git pull`
 ## Detecção, parada e giro
 
 1. `sudo python3 testar_deteccao.py`: mostre o cartão vermelho de frente para a câmera e confira `CARTAO!`. Teste distâncias e iluminação, e confira que sem o cartão ele não aparece.
-2. `sudo python3 calibrar_giro.py`: teste números de repetições até dar 90°, para cada lado.
+2. `sudo python3 calibrar_giro.py`: teste números de repetições até dar 90°, para cada lado, e depois 180°.
 3. Na patrulha, o cartão só conta enquanto o display mostra `OLHANDO`.
 4. Parar: KEY1/KEY2 da placa, START/SELECT do controle ou Ctrl+C.
 
@@ -357,7 +357,7 @@ O básico do controle já foi validado em 2.6; aqui o objetivo é **ajustar**. C
 sudo python3 calibrar_giro.py
 ```
 
-Marque no chão para onde o robô olha. O programa pede um número de repetições, gira e pergunta de novo. Ajuste até o robô girar 90° e digite `s`. Faz o mesmo para o outro lado e grava o resultado em `calibracao.json`, no robô: não é preciso editar nada. O giro de 180° da patrulha usa o dobro das repetições para a esquerda.
+Marque no chão para onde o robô olha. O programa pede um número de repetições, gira e pergunta de novo. Ajuste até o robô girar 90° e digite `s`. Faz o mesmo para o outro lado e para o giro de 180° da patrulha, que tem calibração própria porque o dobro do de 90° pode passar do ponto. Grava o resultado em `calibracao.json`, no robô: não é preciso editar nada. Para refazer só o 180°, use `sudo python3 calibrar_giro.py 180`.
 
 - Sem calibração, vale `GIRO_90_PADRAO` (2 repetições).
 - Calibre no mesmo piso da apresentação e com a bateria carregada: piso e bateria mudam o quanto cada repetição gira.

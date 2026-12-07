@@ -77,7 +77,7 @@ Para interromper sem dançar, use KEY1/KEY2 da placa, START/SELECT do controle, 
 
 ### O giro de 90°
 
-O Yanshee não gira um ângulo exato: cada repetição do movimento `TurnLeft` gira um pouco, e esse pouco muda com o piso e a bateria. Por isso o número de repetições para 90° é **calibrado no robô**, uma vez, com `calibrar_giro.py`. O valor fica em `calibracao.json`, no robô. O giro de 180° usa o dobro.
+O Yanshee não gira um ângulo exato: cada repetição do movimento `TurnLeft` gira um pouco, e esse pouco muda com o piso e a bateria. Por isso o número de repetições para 90° é **calibrado no robô**, uma vez, com `calibrar_giro.py`. O giro de 180° é calibrado à parte, porque o dobro do de 90° pode passar do ponto. Os valores ficam em `calibracao.json`, no robô.
 
 ---
 
@@ -110,7 +110,7 @@ cd yanshee-patrulha
 sh instalar.sh                    # uma vez: evdev e biblioteca do display
 sh controle_8bitdo.sh             # a cada vez que o robô ligar
 sudo python3 testar_deteccao.py   # o que a câmera vê (o robô não se mexe)
-sudo python3 calibrar_giro.py     # uma vez: repetições para 90°
+sudo python3 calibrar_giro.py     # uma vez: repetições para 90° e 180°
 sudo python3 main.py              # a missão
 ```
 
@@ -163,7 +163,7 @@ No `teste_controle_simples.py`, **LT/RT**, **LB/RB** e **L3/R3** movem as juntas
 | `livre.py` | Modo livre |
 | `diagnostico.py` | Mede quais movimentos mexem o braço direito |
 | `girar.py` | Teste de giro: 90°, -90° ou 180° com a calibração atual |
-| `calibrar_giro.py` | Calibra as repetições do giro de 90° |
+| `calibrar_giro.py` | Calibra as repetições do giro de 90° e de 180° (`calibrar_giro.py 180`: só o 180°) |
 | `testar_deteccao.py` | Mostra o que a câmera e os sensores detectam |
 | `teste_controle.py` | Confere e calibra o controle |
 | `teste_controle_simples.py` | Teste do controle independente do resto |
