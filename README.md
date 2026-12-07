@@ -16,7 +16,6 @@ O robô aprende um trajeto quando alguém o guia com um controle de videogame. D
 2. **Navegação autônoma:** o robô repete o caminho nos dois sentidos, girando 180° nas pontas.
 3. **Percepção:** ele reconhece uma cor pela câmera. Sensores de som e de presença são opcionais.
 4. **Reação:** ele dá um alerta visual e faz uma coreografia própria.
-5. **Segurança:** o robô é da instituição. O código não pode danificá-lo nem alterar o software dele, e **o braço direito nunca se mexe** (veja [Segurança](#segurança)).
 
 ---
 
